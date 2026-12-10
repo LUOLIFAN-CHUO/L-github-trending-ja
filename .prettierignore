@@ -1,0 +1,6 @@
+docs/design/mocks/
+dist/
+node_modules/
+package-lock.json
+# 文書（設計書・仕様・計画）は書式の道具で整形しない
+*.md
