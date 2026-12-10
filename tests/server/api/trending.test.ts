@@ -162,7 +162,7 @@ describe("API-04 一覧の更新", () => {
     const { app, store } = await startApp(dir, {
       fetch: fakeFetch(() => html(fixture("trending.html"))).fetch,
     });
-    vi.spyOn(store, "replace").mockRejectedValue(new Error("disk full"));
+    vi.spyOn(store, "update").mockRejectedValue(new Error("disk full"));
     const res = await app.request("/api/trending/refresh", { method: "POST" });
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({

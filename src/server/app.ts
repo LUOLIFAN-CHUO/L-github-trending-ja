@@ -94,16 +94,18 @@ export function createApp(deps: AppDeps): Hono {
       Object.fromEntries(
         Object.entries(entries).filter(([key]) => keys.has(key)),
       );
-    const previous = store.get();
-    // 新しい一覧にもある件の README・訳文だけを引き継ぐ（R-09-1, R-09-2）
-    const next: Snapshot = {
+    // 新しい一覧にもある件の README・訳文だけを引き継ぐ（R-09-1, R-09-2）。
+    // 書き込みの列の中で作り、先に並んでいた README・訳文の保存を取りこぼさない
+    const fetchedAt = deps.now().toISOString();
+    await store.update((current) => ({
       schemaVersion: 1,
-      fetchedAt: deps.now().toISOString(),
+      fetchedAt,
       repos,
-      readmes: keep(previous?.readmes ?? {}),
-      translations: keep(previous?.translations ?? {}),
-    };
-    await store.replace(next);
+      readmes: keep(current?.readmes ?? {}),
+      translations: keep(current?.translations ?? {}),
+    }));
+    const next = store.get();
+    if (!next) throw new Error("the refreshed list was not written");
     // 前の JOB-01 を止め、新しい一覧について始める。結果は待たない（API-04 Process 7）
     job?.stop();
     if (deps.runJob ?? true) {
