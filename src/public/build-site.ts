@@ -44,8 +44,16 @@ async function copyFonts(site: string) {
 export async function buildSite(
   catalog: Uint8Array,
   output = SITE_ROOT,
+  analyticsToken?: string,
 ): Promise<void> {
   parseCatalog(catalog);
+  if (analyticsToken && !/^[A-Za-z0-9_-]{1,128}$/.test(analyticsToken)) {
+    throw new Error("Invalid public Web Analytics token");
+  }
+  const html = await readFile(join(source, "index.html"), "utf8");
+  const beacon = analyticsToken
+    ? `    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='${JSON.stringify({ token: analyticsToken })}'></script>\n`
+    : "";
 
   const parent = dirname(output);
   await mkdir(parent, { recursive: true });
@@ -58,7 +66,10 @@ export async function buildSite(
     await mkdir(join(site, "assets"), { recursive: true });
     await mkdir(join(site, "data"));
     const assets = await Promise.allSettled([
-      copyFile(join(source, "index.html"), join(site, "index.html")),
+      writeFile(
+        join(site, "index.html"),
+        html.replace("  </head>", beacon + "  </head>"),
+      ),
       copyFile(join(source, "assets/site.css"), join(site, "assets/site.css")),
       writeFile(join(site, "data/catalog.json"), catalog),
       copyFile(join(source, "assets/_headers"), join(site, "_headers")),

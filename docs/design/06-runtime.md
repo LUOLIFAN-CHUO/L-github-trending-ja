@@ -172,6 +172,14 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 - 月次は Cloudflare Web Analytics のページビュー、Claude の使用量・請求、Cloudflare と GitHub の請求、手元で記録した運用時間を確認する（F-16）。Web Analytics の本番タグは提供元の手動タグを使い、利用者別の記録はアプリで保存しない。アクセス増加だけを課金の条件にせず、費用と時間を見て判断する。
 - ローカルと自動テストは GitHub・Claude・配信境界を固定応答に差し替える。実際の外部接続、最初の公開日、定時の次回更新、配信のロールバックは、運営者が公開を承認した環境で確認する。
 
-### 10.4 参照した公式資料
+### 10.4 月次の記録
+
+| 項目 | 確認方法 |
+|------|----------|
+| 閲覧量 | Cloudflare の Web Analytics で本番サイトを選び、対象月の Page views を控える。手動タグ用の公開サイト識別子を GitHub の production 環境変数 `WEB_ANALYTICS_TOKEN` に設定する。 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) |
+| 翻訳量・費用 | Actions の各回の翻訳 API 要求数と入出力トークン数を把握する。Claude Console の Usage と Cost で対象のワークスペース・月を選び、実際の使用量と費用を確認する。 [Claude Usage and Cost](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) |
+| 配信・実行費用 | Cloudflare の Billing で対象月の Workers の利用額を確認する。GitHub の Billing & Licensing で Actions の額を確認する。同じ対象月の運用作業時間も控える。 [Cloudflare の従量課金](https://developers.cloudflare.com/billing/understand/usage-based-billing/) · [GitHub の利用額](https://docs.github.com/en/billing/how-tos/products/estimate-spending) |
+
+### 10.5 参照した公式資料
 
 [Cloudflare 静的アセット](https://developers.cloudflare.com/workers/static-assets/) · [静的配信の料金と上限](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [GitHub Actions からの配信](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [ロールバック](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) · [Web Analytics](https://developers.cloudflare.com/web-analytics/about/) · [CSP の設定](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/content-security-policies/) · [GitHub Actions の定時実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [GitHub README の API](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme) · [GitHub のトークン権限](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) · [Claude API 認証](https://platform.claude.com/docs/en/manage-claude/authentication)

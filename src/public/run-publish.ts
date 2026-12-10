@@ -173,7 +173,11 @@ async function prepare() {
       state.stage = "build";
       const { catalog, status: _status, ...stats } = result;
       Object.assign(state, stats);
-      await buildSite(new TextEncoder().encode(JSON.stringify(catalog) + "\n"));
+      await buildSite(
+        new TextEncoder().encode(JSON.stringify(catalog) + "\n"),
+        SITE_ROOT,
+        process.env.WEB_ANALYTICS_TOKEN,
+      );
       await appendFile(process.env.GITHUB_OUTPUT, "publish=true\n");
       state.result = "candidate";
       state.stage = undefined;
@@ -226,14 +230,48 @@ async function verify() {
   }
 }
 
+export function renderPublishSummary(state?: JobState): string {
+  const labels = {
+    candidate: "失敗",
+    published: "成功",
+    partial: "一部成功",
+    skipped: "スキップ",
+    failed: "失敗",
+  };
+  const result = state?.result ?? "failed";
+  const stage =
+    result === "candidate"
+      ? "deployment"
+      : (state?.stage ?? (state ? undefined : "setup"));
+  const rows = [
+    ["結果", labels[result]],
+    ["最終公開日（日本時間）", state?.lastPublishedDate ?? "—"],
+    ["対象日（日本時間）", state?.date ?? "—"],
+    ["対象件数", state?.repoCount ?? 0],
+    ["README 失敗", state?.readmeFailures ?? 0],
+    ["翻訳が揃わなかった件数", state?.translationFailures ?? 0],
+    ["GitHub 一覧要求", state?.trendingRequests ?? 0],
+    ["GitHub README 要求", state?.readmeRequests ?? 0],
+    ["翻訳 API 要求", state?.usage?.requests ?? 0],
+    ["入力トークン", state?.usage?.inputTokens ?? 0],
+    ["出力トークン", state?.usage?.outputTokens ?? 0],
+  ];
+  if (stage) rows.push(["失敗した段階", stage]);
+  if (state?.versionId) rows.push(["配信版 ID", state.versionId]);
+  if (state?.authFailed)
+    rows.push(["翻訳 API 認証", "失敗したため以降の翻訳要求を停止"]);
+  return [
+    "## 公開版の日次更新",
+    "",
+    "| 項目 | 結果 |",
+    "| --- | --- |",
+    ...rows.map(([key, value]) => `| ${key} | ${value} |`),
+    "",
+  ].join("\n");
+}
+
 async function report() {
-  const state = await load();
-  const result =
-    state?.result === "candidate"
-      ? "failed (deployment)"
-      : (state?.result ?? "failed (setup)");
-  const version = state?.versionId ? `Version: ${state.versionId}\n` : "";
-  const summary = `JOB-02: ${result}\nLast published date: ${state?.lastPublishedDate ?? "—"}\n${version}`;
+  const summary = renderPublishSummary(await load());
   if (process.env.GITHUB_STEP_SUMMARY)
     await appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
   console.log(summary);

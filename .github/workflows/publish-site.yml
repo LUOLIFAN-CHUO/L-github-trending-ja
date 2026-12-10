@@ -44,6 +44,7 @@ jobs:
           DEPLOY_CONFIGURED: ${{ vars.CLOUDFLARE_WORKER_NAME != '' && vars.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TRENDING_READ_TOKEN: ${{ secrets.TRENDING_READ_TOKEN }}
+          WEB_ANALYTICS_TOKEN: ${{ (inputs.environment || 'production') == 'production' && vars.WEB_ANALYTICS_TOKEN || '' }}
         run: npm run publish:site -- prepare
       - name: Deploy candidate
         if: steps.prepare.outputs.publish == 'true'
