@@ -25,10 +25,12 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
   let fetchedAt: Date | null = null;
   let index = 0;
   let errorReason = "";
+  /** 保存した一覧を出したまま更新している（03「正常・更新中」） */
+  let updating = false;
 
   function render(direction?: Slide): void {
     const ok = screen === "ok";
-    const busy = screen === "loading";
+    const busy = screen === "loading" || updating;
     $("repo-card").hidden = !ok;
     $("state-loading").hidden = screen !== "loading";
     $("state-error").hidden = screen !== "error";
@@ -64,6 +66,27 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
       errorReason = listFailureReason(result.error);
     }
     render();
+  }
+
+  /**
+   * 更新（F-08）。保存した一覧があればカードを出したまま取り直し、無ければ読込中にする。
+   * 更新中の押下は何もしない（R-08-2）
+   */
+  async function refresh(): Promise<void> {
+    if (updating || screen === "loading" || screen === "initial") return;
+    if (screen !== "ok") return fetchList();
+    updating = true;
+    render();
+    const result = await refreshTrending();
+    updating = false;
+    if (result.ok) {
+      show(result.data);
+      render();
+    } else {
+      // 表示中の件・位置はそのまま（R-06-4）
+      render();
+      toast(`更新失败：${listFailureReason(result.error)}`, 4000);
+    }
   }
 
   /** → / ← で送る。端では動かずに知らせて揺らす（F-03） */
@@ -113,7 +136,9 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     (e) => {
       // 修飾キー付きはブラウザの操作に任せる（R-03-3, R-04-2）
       if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      if (e.key === "r" || e.key === "R") {
+        void refresh();
+      } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         if (screen !== "ok") return;
         e.preventDefault();
         go(e.key === "ArrowRight" ? 1 : -1);
@@ -131,6 +156,14 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     on,
   );
   $("retry").addEventListener("click", () => void fetchList(), on);
+  $("refresh").addEventListener(
+    "click",
+    () => {
+      void refresh();
+      $("refresh").blur();
+    },
+    on,
+  );
   $("fetch-first").addEventListener("click", () => void fetchList(), on);
 
   updateWallpaper([], 0);
