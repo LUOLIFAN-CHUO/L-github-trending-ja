@@ -80,7 +80,7 @@ node --input-type=module -e 'import { createClaudeClient } from "./src/server/tr
 
 ### T7　公開用の静的サイトを出力する
 
-- [ ] 有効なカタログ、HTML、CSS、バンドル、フォントを dist/site/ に集め、ローカルで開けるようにする。カタログが不正ならビルドを失敗させる。
+- [x] 有効なカタログ、HTML、CSS、バンドル、フォントを dist/site/ に集め、ローカルで開けるようにする。カタログが不正ならビルドを失敗させる。
 - 依存　T1、T3。T6 をつなぐと実データからも組み立てられる。
 - 対応　J-02-1、F-10・F-11・F-12、S-02、API-05、T-04、ENV-02、TC-70・TC-71・TC-78・TC-80・TC-83。 [凍結済み S-02](../docs/design/mocks/public.html#S-02)
 - 検証　npm run build:site -- --catalog tests/fixtures/public-catalog.json の後、npm run preview:site で / と /data/catalog.json を確認する。npm test -- tests/public/site.test.ts で、src/public/assets/ から配信素材が入ることと、秘密情報やモックの確認メニューが配信物に無いことを確認する。

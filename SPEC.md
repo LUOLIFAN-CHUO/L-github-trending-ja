@@ -40,12 +40,14 @@
 | 依存の復元 | `npm ci` | ロックファイルの依存 |
 | 自用版の起動 | `npm start` | ローカルの既存ビューア |
 | 自用版の画面ビルド | `npm run build` | `dist/client/app.js` |
+| 公開版のビルド | `npm run build:site -- --catalog tests/fixtures/public-catalog.json` | 有効なカタログと静的ファイルを `dist/site/` に出力 |
+| 公開版のローカルプレビュー | `npm run preview:site` | ビルド済みのサイトを `http://127.0.0.1:8788/` で配信 |
 | 型検査 | `npm run typecheck` | TypeScript の型検査 |
 | 書式検査 | `npm run format:check` | Prettier の検査モード |
 | 自動テスト | `npm test` | Vitest |
 | コミット前の検査 | `npm run check` | 型検査、書式検査、自動テストの順 |
 
-公開版のビルド、ローカルプレビュー、日次生成、配信の入口は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) と JOB-02 に従って実装する。追加するコマンドは実装計画の対応タスクに記録し、入口の追加と同じ変更でこの表に反映する。凍結済みモックは既存の `.prettierignore` の `docs/design/mocks/` で書式検査の対象から外す。
+公開版の日次生成と配信の入口は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) と JOB-02 に従って実装する。追加するコマンドは実装計画の対応タスクに記録し、入口の追加と同じ変更でこの表に反映する。凍結済みモックは既存の `.prettierignore` の `docs/design/mocks/` で書式検査の対象から外す。
 
 ## Project Structure
 
