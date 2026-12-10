@@ -52,7 +52,7 @@ node --input-type=module -e 'import { fetchTrending } from "./src/server/trendin
 
 ### T5　共有用の三言語の訳文を得る
 
-- [ ] Claude 境界で、必要な対象言語を 1 件の構造化出力にまとめる。同じ対象言語の文章をそのまま扱い、空・段落数・上限を検証する。応答不正や認証失敗を JOB-02 で判別できるようにする。
+- [x] Claude 境界で、必要な対象言語を 1 件の構造化出力にまとめる。同じ対象言語の文章をそのまま扱い、空・段落数・上限を検証する。応答不正や認証失敗を JOB-02 で判別できるようにする。
 - 依存　T1。
 - 対応　J-03-1・J-03-2、F-12・F-14・F-15、JOB-02、T-04、TC-73・TC-75・TC-77・TC-83。
 - 検証　npm test -- tests/public/translate.test.ts tests/server/unit/translate.test.ts。三言語、再試行の対象と合計回数、認証失敗、応答不正、トークン使用量を偽のクライアントで確認する。JOB-02 が使う translateForLocales(client, original, locales) は訳文と利用量、認証失敗の区別を返す。

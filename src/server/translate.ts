@@ -60,7 +60,7 @@ export function finishTranslation(
   return [...paragraphs.slice(0, -1), `${last}…`];
 }
 
-const isAuthFailure = (err: unknown) =>
+export const isAuthFailure = (err: unknown) =>
   err instanceof Anthropic.CredentialsError ||
   err instanceof Anthropic.AuthenticationError ||
   err instanceof Anthropic.PermissionDeniedError;
