@@ -129,3 +129,49 @@ flowchart LR
 | ENV- | 用途 | どう用意するか |
 |------|------|--------------|
 | ENV-01 | 単体・結合テスト（`npm test`）、手動の確認、見た目の一致の確認 | 本人の PC の手元。単体・結合テストは github.com・api.github.com・Claude API の代わりに偽の応答を使い、外へつながらない。保存ファイルは `XDG_DATA_HOME` をテストごとの一時ディレクトリにして本人のファイルに触れない。手動の確認だけ実際の GitHub と Claude API を使う |
+
+## 10. 公開版の実行環境
+
+ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の Node.js ジョブをビルドと日次更新に使う（AI 既定）。Workers に実行コードを置かない。ブラウザが開くのは HTTPS の公開サイトで、取得と翻訳は JOB-02 に集約する（N-09、N-10）。
+
+| コンポーネント | 公開時の役割 | 由来 |
+|----------------|--------------|------|
+| ブラウザ | 静的 HTML・CSS・JS と T-04 を取得。カード操作と言語の切替は画面内で行う。 | F-10〜F-13、N-08〜N-10 |
+| Cloudflare Workers Static Assets | <code>/</code>、ビルド済み JS・CSS、ローカルのフォント、<code>/data/catalog.json</code> を同じ配信版で返す。未定義のパスは 404。 | F-10、F-14〜F-15 |
+| GitHub Actions | 既定ブランチのバッチを、定時または運営者の操作で実行する。Node.js 要件は既存の package.json に合わせ、依存はロックファイルで固定する。 | F-14〜F-16、N-09 |
+| GitHub と Claude | ジョブから HTTPS で接続する。ランキングと README の取得先、翻訳の生成先として使う。 | F-14、N-09〜N-10 |
+
+### 10.1 設定と秘密情報
+
+| 名前 | 種別 | 必須の範囲と目的 |
+|------|------|--------------------|
+| PUBLIC_SITE_URL | 環境変数 | GitHub の環境ごとの配信元。API-05 を GET する HTTPS の origin。ローカル・自動テストでは用意したデータを使う。 |
+| CLOUDFLARE_WORKER_NAME | 環境変数 | プレビューと本番の配信先を分ける。Workers の名前は環境ごとに固定する。 |
+| CLOUDFLARE_ACCOUNT_ID | 環境変数 | Wrangler が接続する対象のアカウント。 |
+| CLOUDFLARE_API_TOKEN | GitHub の環境シークレット | 配信ステップだけに渡す。対象アカウントの Workers Scripts を編集できるトークン。 |
+| ANTHROPIC_API_KEY | GitHub の環境シークレット | 翻訳ステップだけに渡す。公開初期は自用版と同じ Claude モデルを使う。 |
+| GITHUB_TOKEN | Actions が供給するトークン | 自分のリポジトリのチェックアウト用。<code>contents: read</code>。 |
+| TRENDING_READ_TOKEN | 任意の GitHub 環境シークレット | 匿名取得のレート制限に達する場合だけ、公開リポジトリを読み取るための fine-grained token を設定する。GitHub API 宛ての README 取得だけに渡す。 |
+| WEB_ANALYTICS_TOKEN | 環境変数 | 本番の Cloudflare Web Analytics 用サイト識別子。公開タグ用の値で、配信用のシークレットとは別。 |
+
+鍵は設定名だけを管理し、生成する静的ディレクトリ、公開カタログ、ログ、ジョブサマリーへ入れない。プレビューと本番では GitHub の環境を分ける。公開デプロイは所有者が許可した既定ブランチからのみ実行する。
+
+### 10.2 更新、配信、復旧
+
+1. GitHub Actions の定時起動は日本時間 08:17（UTC 前日 23:17）、実行全体の上限は 15 分（AI 既定）。手動起動時の対象環境は preview または production、初回フラグは既定で false。定時は production と false を使う。同じ配信先に対して実行中のジョブを重ねず、中断して次を始めない。
+2. ジョブは公開済みの JSON を検証し、JOB-02 の候補を作る。ロックファイルからインストールし、既存バンドル工程を使って公開用の CSS・JS・フォントと JSON を <code>dist/site/</code> に集める。モックの確認用メニューは配信物に含めない。
+3. 初回はプレビューに配信し、実際のランキング 1〜2 日分を確認する。運営者の本番実行で同じ方式を使う。本番の初回フラグでのみ現在のカタログの 404 を許す。既存の正常な版を初回フラグで消さない。
+4. Workers Static Assets のディレクトリとして Wrangler で 1 版に配信する。HTML、JSON、同じ名前で差し替える JS・CSS は <code>Cache-Control: no-cache</code> とし、取得時は再検証させる。配信後、対象環境の URL のカタログと日付が候補と一致することを最大 60 秒確認する。公開版を確認できない場合、配信版 ID を残して失敗として報告する。
+5. 生成中または配信前の失敗では旧版をそのまま配信する。新しい配信版の破損時は、運営者が Cloudflare のデプロイ履歴から直前の正常版へロールバックし、サイトと JSON の日付を確認する。自動更新の障害が継続する場合は運営者が定時タスクを停止できる。
+
+公開時のカタログや画面に API のキーを配信しない。<code>_headers</code> で <code>X-Content-Type-Options: nosniff</code> と CSP を付ける。スクリプトと接続先は同一サイトと Web Analytics に必要な Cloudflare のオリジンに限り、インラインスクリプトは使わない。壁紙に使うデータ画像と同一サイトのフォントを許可する。<code>Referrer-Policy: strict-origin-when-cross-origin</code> を使用し、外部リポジトリのリンクは <code>noopener noreferrer</code> とする。
+
+### 10.3 運用と検証環境
+
+- 運営者は Actions の実行サマリーから最新の結果、公開日、失敗件数、翻訳要求回数と入出力トークン数を確認する。定時実行の遅延や欠落があれば手動で再実行する。公開 GitHub リポジトリで無活動により定時が止まった場合は、運営者が再度有効にする。
+- 月次は Cloudflare Web Analytics のページビュー、Claude の使用量・請求、Cloudflare と GitHub の請求、手元で記録した運用時間を確認する（F-16）。Web Analytics の本番タグは提供元の手動タグを使い、利用者別の記録はアプリで保存しない。アクセス増加だけを課金の条件にせず、費用と時間を見て判断する。
+- ローカルと自動テストは GitHub・Claude・配信境界を固定応答に差し替える。実際の外部接続、最初の公開日、定時の次回更新、配信のロールバックは、運営者が公開を承認した環境で確認する。
+
+### 10.4 参照した公式資料
+
+[Cloudflare 静的アセット](https://developers.cloudflare.com/workers/static-assets/) · [静的配信の料金と上限](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [GitHub Actions からの配信](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [ロールバック](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) · [Web Analytics](https://developers.cloudflare.com/web-analytics/about/) · [CSP の設定](https://developers.cloudflare.com/fundamentals/reference/policies-compliances/content-security-policies/) · [GitHub Actions の定時実行](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) · [GitHub README の API](https://docs.github.com/en/rest/repos/contents#get-a-repository-readme) · [GitHub のトークン権限](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) · [Claude API 認証](https://platform.claude.com/docs/en/manage-claude/authentication)
