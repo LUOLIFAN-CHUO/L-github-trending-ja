@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub Trending</title>
+    <link rel="stylesheet" href="/fonts/style.css" />
+    <link rel="stylesheet" href="/assets/site.css" />
+    <script type="module" src="/assets/site.js"></script>
+  </head>
+  <body>
+    <div class="wallpaper" data-id="S-02.E-14" aria-hidden="true">
+      <div class="blobs">
+        <div class="blob blob-1" id="blob-1"></div>
+        <div class="blob blob-2" id="blob-2"></div>
+        <div class="blob blob-3" id="blob-3"></div>
+        <div class="blob blob-4" id="blob-4"></div>
+      </div>
+      <div class="wallpaper-dim"></div>
+      <div class="wallpaper-grain"></div>
+    </div>
+
+    <div class="app" id="S-02" aria-busy="true" data-id="S-02">
+      <header class="topbar" data-id="S-02.E-01">
+        <div class="brand">
+          <h1 class="brand-title" data-copy="title">GitHub Trending</h1>
+          <span class="brand-meta" id="date-label" hidden data-copy="dates"
+            >All languages · Edition</span
+          >
+          <div
+            class="pill-group"
+            id="dates"
+            hidden
+            role="group"
+            aria-labelledby="date-label"
+            data-id="S-02.E-03"
+            data-f="F-10 F-11"
+          ></div>
+        </div>
+        <div class="header-controls">
+          <div
+            class="pill-group"
+            role="group"
+            id="languages"
+            aria-label="Language"
+            data-id="S-02.E-02"
+            data-f="F-12"
+          >
+            <button
+              class="pill"
+              type="button"
+              data-language="zh-CN"
+              lang="zh-CN"
+              aria-pressed="false"
+            >
+              中文
+            </button>
+            <button
+              class="pill"
+              type="button"
+              data-language="ja"
+              lang="ja"
+              aria-pressed="false"
+            >
+              日本語
+            </button>
+            <button
+              class="pill"
+              type="button"
+              data-language="en"
+              lang="en"
+              aria-pressed="true"
+            >
+              EN<span class="sr-only"> — English</span>
+            </button>
+          </div>
+          <div
+            class="position"
+            id="position"
+            hidden
+            data-id="S-02.E-15"
+            data-f="F-11"
+          >
+            <span id="count"></span>
+            <span class="progress" aria-hidden="true"
+              ><span class="progress-fill" id="progress"></span
+            ></span>
+          </div>
+        </div>
+      </header>
+
+      <main class="stage">
+        <article
+          class="repo-card glass"
+          id="card"
+          hidden
+          aria-labelledby="repo-name"
+          data-id="S-02.E-05"
+          data-f="F-11"
+        >
+          <div class="repo-head" data-id="S-02.E-06" data-f="F-11">
+            <div class="repo-owner" id="owner"></div>
+            <h2 class="repo-name" id="repo-name"></h2>
+          </div>
+          <div class="today-stars">
+            <div class="today-stars-value" id="added"></div>
+            <div class="today-stars-label" data-copy="starsToday">
+              Stars added that day
+            </div>
+          </div>
+          <p
+            class="repo-desc"
+            id="description"
+            data-id="S-02.E-07"
+            data-f="F-11 F-12"
+          ></p>
+          <div class="repo-meta" data-id="S-02.E-08" data-f="F-11">
+            <span class="chip"
+              ><span class="chip-dot" aria-hidden="true"></span
+              ><span class="chip-value" id="technology"></span
+            ></span>
+            <span class="chip"
+              ><span aria-hidden="true">★</span
+              ><span data-copy="stars">Total stars</span
+              ><span class="chip-value" id="stars"></span
+            ></span>
+            <button
+              class="chip chip-translate"
+              id="original"
+              hidden
+              type="button"
+              aria-pressed="false"
+              data-id="S-02.E-10"
+              data-f="F-12"
+            >
+              <span id="original-label"></span
+              ><span class="kbd" aria-hidden="true">T</span>
+            </button>
+          </div>
+          <section
+            class="readme"
+            aria-labelledby="readme-title"
+            data-id="S-02.E-09"
+            data-f="F-11 F-12 F-15"
+          >
+            <h3 class="readme-label" id="readme-title" data-copy="readme">
+              From the README
+            </h3>
+            <div class="readme-body">
+              <p class="source-status" id="source-status" hidden></p>
+              <p id="readme-body"></p>
+            </div>
+          </section>
+        </article>
+
+        <section
+          class="status-card glass"
+          id="status"
+          data-id="S-02.E-12"
+          data-f="F-15"
+        >
+          <div class="spinner" id="loading" aria-hidden="true"></div>
+          <div class="status-mark" id="status-mark" hidden aria-hidden="true">
+            !
+          </div>
+          <h2 class="status-title" id="status-title">Loading the ranking…</h2>
+          <p class="status-detail" id="status-text">
+            Getting the published edition ready.
+          </p>
+          <button
+            class="btn-primary"
+            type="button"
+            id="retry"
+            hidden
+            data-copy="retry"
+          >
+            Reload page
+          </button>
+        </section>
+      </main>
+
+      <div class="keyhints-wrap">
+        <nav
+          class="keyhints glass"
+          id="pager"
+          hidden
+          aria-label="Browse repositories"
+          data-id="S-02.E-13"
+          data-f="F-11"
+        >
+          <button class="keyhint" type="button" id="previous">
+            <span class="kbd" aria-hidden="true">←</span
+            ><span data-copy="previous">Previous</span>
+          </button>
+          <button class="keyhint" type="button" id="next">
+            <span class="kbd" aria-hidden="true">→</span
+            ><span data-copy="next">Next</span>
+          </button>
+          <a
+            class="keyhint"
+            id="github"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-id="S-02.E-11"
+            data-f="F-13"
+            ><kbd class="kbd" aria-hidden="true" data-copy="enter">Enter</kbd
+            ><span data-copy="github">Open on GitHub</span></a
+          >
+          <span class="keyhint" id="translation-hint" hidden data-f="F-12"
+            ><kbd class="kbd" aria-hidden="true">T</kbd
+            ><span data-copy="translationHint"
+              >Original / translation</span
+            ></span
+          >
+        </nav>
+      </div>
+      <p
+        class="sr-only"
+        id="announcement"
+        aria-live="polite"
+        aria-atomic="true"
+      ></p>
+    </div>
+
+    <p
+      class="toast glass is-visible"
+      id="notice"
+      role="status"
+      hidden
+      data-id="S-02.E-04"
+      data-f="F-15"
+    ></p>
+  </body>
+</html>
