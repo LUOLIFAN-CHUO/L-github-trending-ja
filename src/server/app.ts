@@ -5,8 +5,14 @@ import { Hono } from "hono";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ApiError, errorResponse } from "./errors.ts";
-import { repoKey, type Snapshot, type Store } from "./store.ts";
-import { fetchTrending } from "./trending.ts";
+import {
+  repoKey,
+  type ReadmeEntry,
+  type Snapshot,
+  type Store,
+} from "./store.ts";
+import { extractExcerpt, fetchReadme } from "./readme.ts";
+import { fetchTrending, isValidName, isValidOwner } from "./trending.ts";
 
 export type AppDeps = {
   store: Store;
@@ -88,6 +94,58 @@ export function createApp(deps: AppDeps): Hono {
       inflight = null;
     });
     return c.json(listBody(await inflight));
+  });
+
+  // API-02 README の冒頭。1 件につき 1 回だけ取りに行き、保存して使い回す（R-05-7）
+  const readmeInflight = new Map<string, Promise<ReadmeEntry>>();
+  async function loadReadme(owner: string, name: string): Promise<ReadmeEntry> {
+    const key = `${owner}/${name}`;
+    const saved = store.get()?.readmes[key];
+    if (saved) return saved;
+    const fetched = await fetchReadme(deps.fetch, owner, name, deps.now, log);
+    const entry: ReadmeEntry =
+      fetched.status === "ok"
+        ? {
+            status: "ok",
+            ...extractExcerpt(fetched.markdown),
+            fetchedAt: deps.now().toISOString(),
+          }
+        : {
+            status: "none",
+            paragraphs: [],
+            truncated: false,
+            fetchedAt: deps.now().toISOString(),
+          };
+    // 今の一覧にある件だけ保存する（古い一覧の件は書かない。04 §6）
+    await store.update((current) =>
+      current && current.repos.some((r) => repoKey(r) === key)
+        ? { ...current, readmes: { ...current.readmes, [key]: entry } }
+        : current,
+    );
+    return entry;
+  }
+  app.get("/api/readme/:owner/:name", async (c) => {
+    const { owner, name } = c.req.param();
+    if (!isValidOwner(owner) || !isValidName(name)) {
+      throw new ApiError(400, "E-VALIDATION", "Invalid owner or name.");
+    }
+    const key = `${owner}/${name}`;
+    let pending = readmeInflight.get(key);
+    if (!pending) {
+      pending = loadReadme(owner, name).finally(() =>
+        readmeInflight.delete(key),
+      );
+      readmeInflight.set(key, pending);
+    }
+    const entry = await pending;
+    if (entry.status === "none") {
+      throw new ApiError(
+        404,
+        "E-README-NOT-FOUND",
+        "This repository has no README.",
+      );
+    }
+    return c.json({ paragraphs: entry.paragraphs, truncated: entry.truncated });
   });
 
   // 配信するパス（06 §3）。表に無いものは notFound へ
