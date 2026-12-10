@@ -29,9 +29,62 @@ export function listFailureReason(error: ApiFailure): string {
   }
 }
 
-/** カードの中身（E-05〜E-11）と位置（E-03・E-04） */
-export function renderCard(repos: Repo[], index: number): void {
+export type Slide = "slide-next" | "slide-prev";
+type CardMotion = Slide | "bump-end" | "bump-start";
+const MOTIONS: CardMotion[] = [
+  "slide-next",
+  "slide-prev",
+  "bump-end",
+  "bump-start",
+];
+
+const reduceMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+
+/** カードに動きのクラスを付け直す（同じクラスでも最初から動くように） */
+function restartMotion(card: HTMLElement, motion: CardMotion): void {
+  card.classList.remove(...MOTIONS);
+  void card.offsetWidth;
+  card.classList.add(motion);
+}
+
+/** 端で止まったときの揺れ（R-03-5） */
+export function bump(motion: "bump-end" | "bump-start"): void {
+  restartMotion($("repo-card"), motion);
+}
+
+/** 前のカードの写しを作り、押した向きへ送り出す（R-03-5。動きを減らす設定では作らない） */
+function sendOffGhost(card: HTMLElement, direction: Slide): void {
+  document.querySelectorAll(".repo-card.ghost").forEach((g) => g.remove());
+  if (reduceMotion()) return;
+  const ghost = card.cloneNode(true) as HTMLElement;
+  for (const el of [
+    ghost,
+    ...ghost.querySelectorAll("[id],[data-id],[data-f]"),
+  ]) {
+    el.removeAttribute("id");
+    el.removeAttribute("data-id");
+    el.removeAttribute("data-f");
+  }
+  ghost.classList.remove(...MOTIONS);
+  ghost.classList.add(
+    "ghost",
+    direction === "slide-next" ? "out-left" : "out-right",
+  );
+  ghost.setAttribute("aria-hidden", "true");
+  card.after(ghost);
+  ghost.addEventListener("animationend", () => ghost.remove());
+}
+
+/** カードの中身（E-05〜E-11）と位置（E-03・E-04）。direction があれば滑らせる */
+export function renderCard(
+  repos: Repo[],
+  index: number,
+  direction?: Slide,
+): void {
   const r = repos[index];
+  const card = $("repo-card");
+  if (direction) sendOffGhost(card, direction);
   $("repo-owner").textContent = `${r.owner} /`;
   $("repo-name").textContent = r.name;
   $("today-stars").textContent = `+${fmt(r.starsToday)}`;
@@ -57,7 +110,20 @@ export function renderCard(repos: Repo[], index: number): void {
   strong.textContent = String(index + 1);
   position.append("第 ", strong, ` / ${repos.length} 个`);
   $("progress-fill").style.width = `${((index + 1) / repos.length) * 100}%`;
+  if (direction) restartMotion(card, direction);
+  else card.classList.remove(...MOTIONS);
   updateWallpaper(repos, index);
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** E-18 の知らせ（端は 2 秒、更新の失敗は 4 秒） */
+export function toast(text: string, ms = 2000): void {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("is-visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("is-visible"), ms);
 }
 
 // ===== 壁紙: 件ごとに色面の位置が決まる。越火，琥珀色的面越大（モックのまま） =====

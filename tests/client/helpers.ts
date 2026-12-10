@@ -107,7 +107,10 @@ export function deferred() {
 
 /** 画面の非同期の処理（fetch の応答の後の描画）が済むまで待つ */
 export async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 10; i++) {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    else await new Promise((r) => setTimeout(r, 0));
+  }
 }
 
 export const $ = (id: string) => document.getElementById(id) as HTMLElement;

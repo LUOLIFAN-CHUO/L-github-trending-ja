@@ -2,10 +2,13 @@
 import { getTrending, refreshTrending, type Repo } from "./api.ts";
 import {
   $,
+  bump,
   fmtFetched,
   listFailureReason,
   renderCard,
+  toast,
   updateWallpaper,
+  type Slide,
 } from "./render.ts";
 
 type Screen = "initial" | "empty" | "loading" | "error" | "ok";
@@ -23,7 +26,7 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
   let index = 0;
   let errorReason = "";
 
-  function render(): void {
+  function render(direction?: Slide): void {
     const ok = screen === "ok";
     const busy = screen === "loading";
     $("repo-card").hidden = !ok;
@@ -38,7 +41,7 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     $("position-wrap").style.visibility = ok ? "visible" : "hidden";
     $("keyhints").classList.toggle("is-dim", !ok);
     if (screen === "error") $("error-reason").textContent = errorReason;
-    if (ok) renderCard(repos, index);
+    if (ok) renderCard(repos, index, direction);
   }
 
   function show(list: { fetchedAt: string; repos: Repo[] }): void {
@@ -63,6 +66,33 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     render();
   }
 
+  /** → / ← で送る。端では動かずに知らせて揺らす（F-03） */
+  function go(delta: 1 | -1): void {
+    const next = index + delta;
+    if (next >= repos.length) {
+      toast("已经是最后一个了");
+      bump("bump-end");
+      return;
+    }
+    if (next < 0) {
+      toast("已经是第一个了");
+      bump("bump-start");
+      return;
+    }
+    index = next;
+    render(delta > 0 ? "slide-next" : "slide-prev");
+  }
+
+  /** 表示中の件の GitHub ページだけを新しいタブで開く（R-04-1, R-04-3） */
+  function openOnGitHub(): void {
+    const r = repos[index];
+    window.open(
+      `https://github.com/${r.owner}/${r.name}`,
+      "_blank",
+      "noopener",
+    );
+  }
+
   /** 開いたとき（API-01）。外へは要求しない */
   async function open(): Promise<void> {
     render();
@@ -81,10 +111,18 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
   document.addEventListener(
     "keydown",
     (e) => {
+      // 修飾キー付きはブラウザの操作に任せる（R-03-3, R-04-2）
       if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === "Enter") {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        if (screen !== "ok") return;
+        e.preventDefault();
+        go(e.key === "ArrowRight" ? 1 : -1);
+      } else if (e.key === "Enter") {
         if (e.shiftKey) return;
-        if (screen === "empty" || screen === "error") {
+        if (screen === "ok") {
+          e.preventDefault();
+          openOnGitHub();
+        } else if (screen === "empty" || screen === "error") {
           e.preventDefault();
           void fetchList();
         }
