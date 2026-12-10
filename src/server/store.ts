@@ -14,7 +14,10 @@ const repoSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9._-]{1,100}$/)
     .refine((n) => n !== "." && n !== ".."),
-  description: z.string().max(1000).nullable(),
+  description: z
+    .string()
+    .refine((d) => Array.from(d).length <= 1000)
+    .nullable(),
   language: z.string().nullable(),
   stars: z.number().int().min(0),
   starsToday: z.number().int().min(0),

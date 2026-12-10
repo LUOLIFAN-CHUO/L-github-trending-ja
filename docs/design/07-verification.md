@@ -117,7 +117,7 @@
 
 | TC- | 種別 | 対応 | Given | When | Then |
 |-----|------|------|-------|------|------|
-| TC-01 | 正常 | F-01 / AC-01-1 / R-01-2, R-01-6 | 保存した trending の HTML（12 件。説明の無い件・言語の無い件を含む） | 一覧を読み取る | 12 件が掲載順で得られ、1 件目は owner `magnitudedev`、name `magnitude`、language `Rust`、stars 14808、starsToday 1598。説明の無い件は description が null、言語の無い件は language が null |
+| TC-01 | 正常 | F-01 / AC-01-1 / R-01-2, R-01-6 | 保存した trending の HTML（12 件。説明の無い件・言語の無い件を含む） | 一覧を読み取る | 12 件が掲載順で得られ、1 件目は owner `magnitudedev`、name `magnitude`、language `Rust`、stars 14930、starsToday 1598。説明の無い件は description が null、言語の無い件は language が null |
 | TC-02 | 異常 | F-01 / AC-01-3 / R-01-4 | `article.Box-row` の無い HTML | 一覧を読み取る | 0 件として E-UPSTREAM-PARSE になる |
 | TC-03 | 正常 | F-05 / AC-05-1 / R-05-1 | `# Title`、バッジ画像の行、本文の段落 2 つ の README | 冒頭を取り出す | paragraphs は本文の 2 段落だけ、truncated は false |
 | TC-04 | 正常 | F-05 / AC-05-2 / R-05-1 | 除いた後が 600 文字になる README | 冒頭を取り出す | 段落の合計が 400 文字 ＋「…」、最後の段落が「…」で終わり、truncated は true |
