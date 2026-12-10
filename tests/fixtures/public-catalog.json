@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "editions": [
+    {
+      "date": "2026-12-10",
+      "fetchedAt": "2026-12-09T23:17:00Z",
+      "repos": [
+        {
+          "owner": "localsend",
+          "name": "localsend",
+          "language": "Dart",
+          "stars": 68420,
+          "starsToday": 1276,
+          "readmeStatus": "available",
+          "original": {
+            "description": "Share files with nearby devices.",
+            "paragraphs": ["LocalSend is a free, open-source app for sharing files over a local network."]
+          },
+          "translations": {
+            "zh-CN": { "description": "与附近的设备共享文件。", "paragraphs": ["LocalSend 是一个通过局域网共享文件的免费开源应用。"] },
+            "ja": { "description": "近くの端末とファイルを共有。", "paragraphs": ["LocalSend はローカルネットワークでファイルを共有する無料のオープンソースアプリです。"] },
+            "en": {
+              "description": "Share files with nearby devices.",
+              "paragraphs": ["LocalSend is a free, open-source app for sharing files over a local network."]
+            }
+          },
+          "translationRevision": 1
+        },
+        {
+          "owner": "jgraph",
+          "name": "drawio",
+          "language": "JavaScript",
+          "stars": 56942,
+          "starsToday": 480,
+          "readmeStatus": "missing",
+          "original": { "description": "Diagramming for everyone.", "paragraphs": [] },
+          "translations": { "zh-CN": null, "ja": null, "en": null },
+          "translationRevision": 1
+        }
+      ]
+    },
+    {
+      "date": "2026-12-09",
+      "fetchedAt": "2026-12-08T23:17:00Z",
+      "repos": [
+        {
+          "owner": "VOICEVOX",
+          "name": "voicevox",
+          "language": null,
+          "stars": 4200,
+          "starsToday": 120,
+          "readmeStatus": "unavailable",
+          "original": { "description": null, "paragraphs": [] },
+          "translations": { "zh-CN": null, "ja": null, "en": null },
+          "translationRevision": 1
+        }
+      ]
+    }
+  ]
+}

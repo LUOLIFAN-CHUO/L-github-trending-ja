@@ -1,18 +1,10 @@
+import { isValidName, isValidOwner } from "../repo-coordinate.ts";
 import { load } from "cheerio";
 import { readLimited } from "./body.ts";
 import { ApiError } from "./errors.ts";
 import type { Repo } from "./store.ts";
 
-const OWNER = /^[A-Za-z0-9-]{1,39}$/;
-const NAME = /^[A-Za-z0-9._-]{1,100}$/;
-
-export function isValidOwner(owner: string): boolean {
-  return OWNER.test(owner);
-}
-
-export function isValidName(name: string): boolean {
-  return NAME.test(name) && name !== "." && name !== "..";
-}
+export { isValidName, isValidOwner } from "../repo-coordinate.ts";
 
 function toCount(text: string | undefined): number {
   const digits = (text ?? "").replace(/[,\s]/g, "");
