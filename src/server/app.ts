@@ -168,7 +168,7 @@ export function createApp(deps: AppDeps): Hono {
   // 同じ件に同時に来た要求（画面と JOB-01 を含む）は 1 つにまとめる（05 API-02・API-03 冪等性）
   const readmeInflight = new Map<string, Promise<ReadmeEntry>>();
   function readmeFor(owner: string, name: string): Promise<ReadmeEntry> {
-    const key = `${owner}/${name}`;
+    const key = repoKey({ owner, name });
     let pending = readmeInflight.get(key);
     if (!pending) {
       pending = loadReadme(owner, name).finally(() =>
@@ -179,7 +179,7 @@ export function createApp(deps: AppDeps): Hono {
     return pending;
   }
   async function loadReadme(owner: string, name: string): Promise<ReadmeEntry> {
-    const key = `${owner}/${name}`;
+    const key = repoKey({ owner, name });
     const saved = store.get()?.readmes[key];
     if (saved) return saved;
     const fetched = await fetchReadme(deps.fetch, owner, name, deps.now, log);
@@ -321,7 +321,7 @@ export function createApp(deps: AppDeps): Hono {
     if (!isValidOwner(owner) || !isValidName(name)) {
       throw new ApiError(400, "E-VALIDATION", "Invalid owner or name.");
     }
-    const entry = await translationFor(`${owner}/${name}`);
+    const entry = await translationFor(repoKey({ owner, name }));
     return c.json({
       description: entry.description,
       paragraphs: entry.paragraphs,

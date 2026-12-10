@@ -6,14 +6,13 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { isValidName, isValidOwner } from "./trending.ts";
 
 // 04 §3 の形。読み込み時にこの形でなければ「無し」として扱う（R-09-6）
 const repoSchema = z.object({
-  owner: z.string().regex(/^[A-Za-z0-9-]{1,39}$/),
-  name: z
-    .string()
-    .regex(/^[A-Za-z0-9._-]{1,100}$/)
-    .refine((n) => n !== "." && n !== ".."),
+  // owner / name の制約は 05 冒頭のもの。trending.ts と同じ判定を使う
+  owner: z.string().refine(isValidOwner),
+  name: z.string().refine(isValidName),
   description: z
     .string()
     .refine((d) => Array.from(d).length <= 1000)

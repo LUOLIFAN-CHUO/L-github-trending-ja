@@ -33,6 +33,7 @@ export function parseTrending(html: string): Repo[] {
     if (parts.length !== 3 || parts[0] !== "") return;
     const [, owner, name] = parts;
     if (!isValidOwner(owner) || !isValidName(name)) return;
+    // store.ts がこのファイルの判定を使うので、循環しないよう repoKey は読み込まない
     const key = `${owner}/${name}`;
     if (seen.has(key)) return;
     seen.add(key);
