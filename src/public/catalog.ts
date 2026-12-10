@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isValidName, isValidOwner } from "../repo-coordinate.ts";
 
 export const CATALOG_PATH = "/data/catalog.json";
+export const MAX_PUBLIC_REPOS = 30;
 export const MAX_CATALOG_BYTES = 4 * 1024 * 1024;
 export const locales = ["zh-CN", "ja", "en"] as const;
 export type Locale = (typeof locales)[number];
@@ -65,7 +66,7 @@ const editionSchema = z
   .strictObject({
     date: z.iso.date(),
     fetchedAt: z.iso.datetime(),
-    repos: z.array(repoSchema).min(1).max(100),
+    repos: z.array(repoSchema).min(1).max(MAX_PUBLIC_REPOS),
   })
   .refine(({ date, fetchedAt }) => japanDate(new Date(fetchedAt)) === date)
   .refine(

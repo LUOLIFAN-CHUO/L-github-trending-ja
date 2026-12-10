@@ -103,6 +103,19 @@ describe("T-04 public catalog", () => {
     },
   );
 
+  it("accepts 30 repositories and rejects a 31st", () => {
+    const data = valid();
+    const edition = data.editions[0];
+    const repo = edition.repos[0];
+    edition.repos = Array.from({ length: 30 }, (_, index) => ({
+      ...repo,
+      name: `repo-${index}`,
+    }));
+    expect(parseCatalog(encode(data)).editions[0].repos).toHaveLength(30);
+    edition.repos.push({ ...repo, name: "repo-30" });
+    expect(() => parseCatalog(encode(data))).toThrow();
+  });
+
   it("counts bytes before parsing and rejects invalid UTF-8", () => {
     const padded = Buffer.alloc(MAX_CATALOG_BYTES + 1, 32);
     bytes.copy(padded);

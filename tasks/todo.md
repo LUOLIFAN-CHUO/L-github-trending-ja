@@ -38,10 +38,10 @@
 
 ### T4　GitHub の一覧と README を読む
 
-- [ ] 既存の fetchTrending・fetchReadme・extractExcerpt を JOB-02 から使えるよう接続する。順位と座標を保ち、404 と読込不能を分ける。利用制限を受けたらその実行中の新規 README 要求を止める。
+- [ ] 既存の fetchTrending・fetchReadme・extractExcerpt を JOB-02 から使えるよう接続する。順位と座標を保ち、先頭 30 件に絞る。404 と読込不能を分ける。利用制限を受けたらその実行中の新規 README 要求を止める。
 - 依存　T1。
-- 対応　J-03-1・J-03-2、F-10・F-14・F-15、JOB-02、T-04、TC-70・TC-75〜TC-77。
-- 検証　npm test -- tests/public/upstream.test.ts tests/server/unit/trending.test.ts tests/server/unit/readme.test.ts。匿名取得、任意の読み取り用トークン、本文の上限、0 件、README なし、利用制限を固定応答で確認する。外部確認は許可後に同じ取得・抽出経路で現在の一覧と先頭の README を 1 件確かめ、公開版の準備記録に結果を書く。
+- 対応　J-03-1・J-03-2、F-10・F-14・F-15、JOB-02、T-04、TC-70・TC-72・TC-75〜TC-77。
+- 検証　npm test -- tests/public/upstream.test.ts tests/server/unit/trending.test.ts tests/server/unit/readme.test.ts。匿名取得、任意の読み取り用トークン、本文の上限、0 件、31 件以上での打ち切り、README なし、利用制限を固定応答で確認する。外部確認は許可後に同じ取得・抽出経路で現在の一覧と先頭の README を 1 件確かめ、公開版の準備記録に結果を書く。
 - 主なファイル　src/public/upstream.ts、src/server/readme.ts、tests/public/upstream.test.ts。
 
 許可済みの外部確認。ランキングの先頭と README の取得結果を 1 件分表示できれば、GitHub への入口を実データで確認できたことになる。

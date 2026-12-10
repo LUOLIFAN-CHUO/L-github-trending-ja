@@ -167,7 +167,7 @@ Web 配信先の <code>/data/catalog.json</code> を公開内容と前回正常�
 | editions | Edition の配列。1〜2 件、date 降順、date は一意。 |
 | Edition.date | 日付文字列 YYYY-MM-DD。GitHub の一覧を取得した時刻を日本時間の日付にしたもの。 |
 | Edition.fetchedAt | RFC 3339 の UTC 時刻。日本時間にした日が date に一致する。 |
-| Edition.repos | Repo の配列。1〜100 件（安全上限）、取得順。大文字小文字を区別しない owner/name の重複は不可。 |
+| Edition.repos | Repo の配列。1〜30 件、取得順（R-10-2）。大文字小文字を区別しない owner/name の重複は不可。 |
 | Repo.owner、Repo.name | GitHub のリポジトリ座標。元の大文字小文字を保持し、既存の座標検証を通す。外部リンクはこの値から組み立てる。 |
 | Repo.language | 1〜80 文字のテキストまたは null。 |
 | Repo.stars、Repo.starsToday | 0 以上の安全な整数。 |
