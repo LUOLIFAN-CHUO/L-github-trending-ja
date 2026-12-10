@@ -389,3 +389,45 @@ describe("API-03 訳文の取得", () => {
     expect(claude.calls).toHaveLength(1);
   });
 });
+
+describe("訳の失敗が続いたとき（05 API-03 Process 7、費用の歯止め）", () => {
+  it("同じ件の失敗が直近 1 分に 3 回あれば、Claude を呼ばずに 502 E-TRANSLATE-FAILED", async () => {
+    const claude = fakeClaude(() =>
+      answer({ ...ZH, paragraphs: ["一段だけ"] }),
+    );
+    let clock = new Date("2026-12-10T00:41:00.000Z").getTime();
+    const dir = await tempDataDir();
+    const gh = fakeFetch((url) =>
+      url === "https://github.com/trending"
+        ? html(fixture("trending.html"))
+        : new Response(README, { status: 200 }),
+    );
+    const { app, logs } = await startApp(dir, {
+      fetch: gh.fetch,
+      claude: () => claude.client,
+      now: () => new Date(clock),
+    });
+    await app.request("/api/trending/refresh", { method: "POST" });
+    await app.request("/api/readme/magnitudedev/magnitude");
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const res = await translate(app);
+      statuses.push(res.status);
+      expect(((await res.json()) as ErrorBody).error.code).toBe(
+        "E-TRANSLATE-FAILED",
+      );
+      clock += 10_000;
+    }
+    expect(statuses).toEqual([502, 502, 502, 502]);
+    expect(claude.calls).toHaveLength(3);
+    expect(logs).toContain(
+      "[translate] magnitudedev/magnitude E-TRANSLATE-FAILED skipped: 3 failures within 1 minute",
+    );
+
+    // 直近 1 分の失敗が 3 回より少なくなれば、また呼ぶ（画面の T で訳し直せる）
+    clock += 60_000;
+    await translate(app);
+    expect(claude.calls).toHaveLength(4);
+  });
+});

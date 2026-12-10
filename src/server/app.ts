@@ -69,6 +69,10 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
 };
 
+// 訳の失敗が続いたときの歯止め（05 API-03 Process 7）
+const FAILURE_WINDOW_MS = 60_000;
+const MAX_FAILURES = 3;
+
 function listBody(s: Snapshot) {
   return { fetchedAt: s.fetchedAt, repos: s.repos };
 }
@@ -218,6 +222,12 @@ export function createApp(deps: AppDeps): Hono {
 
   // API-03 訳文。同じ原文は 1 回だけ訳して保存する（R-07-6）
   const translationInflight = new Map<string, Promise<TranslationEntry>>();
+  // 件ごとの E-TRANSLATE-FAILED の時刻（メモリだけ）。直近 1 分に 3 回あれば呼ばない（05 API-03 Process 7）
+  const translateFailures = new Map<string, number[]>();
+  function recentFailures(key: string): number[] {
+    const since = deps.now().getTime() - FAILURE_WINDOW_MS;
+    return (translateFailures.get(key) ?? []).filter((t) => t > since);
+  }
   function translationFor(key: string): Promise<TranslationEntry> {
     let pending = translationInflight.get(key);
     if (!pending) {
@@ -256,16 +266,32 @@ export function createApp(deps: AppDeps): Hono {
     let result: Texts = source;
     const translated = sendDescription || sendParagraphs;
     if (translated) {
-      const out = await translateTexts(
-        () => (deps.claude ?? missingClaude)(),
-        deps.translateModel ?? DEFAULT_TRANSLATE_MODEL,
-        key,
-        {
-          description: sendDescription ? source.description : null,
-          paragraphs: sendParagraphs ? source.paragraphs : [],
-        },
-        log,
-      );
+      const failures = recentFailures(key);
+      if (failures.length >= MAX_FAILURES) {
+        log(
+          `[translate] ${key} E-TRANSLATE-FAILED skipped: ${failures.length} failures within 1 minute`,
+        );
+        throw new ApiError(502, "E-TRANSLATE-FAILED", "Translation failed.");
+      }
+      let out: Texts;
+      try {
+        out = await translateTexts(
+          () => (deps.claude ?? missingClaude)(),
+          deps.translateModel ?? DEFAULT_TRANSLATE_MODEL,
+          key,
+          {
+            description: sendDescription ? source.description : null,
+            paragraphs: sendParagraphs ? source.paragraphs : [],
+          },
+          log,
+        );
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "E-TRANSLATE-FAILED") {
+          translateFailures.set(key, [...failures, deps.now().getTime()]);
+        }
+        throw err;
+      }
+      translateFailures.delete(key);
       result = {
         description: sendDescription ? out.description : source.description,
         paragraphs: sendParagraphs

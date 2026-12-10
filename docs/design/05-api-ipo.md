@@ -194,6 +194,7 @@ GET /api/readme/magnitudedev/magnitude
 5. 訳す文を決める（R-07-2）: description と、paragraphs をつないだ文のそれぞれについて、平仮名・片仮名を含まず、漢字が 1 つ以上あり、漢字の数が「漢字＋ラテン文字」の数の半分以上なら中国語とみなし、訳さない。null と空の配列は訳さない
 6. 訳す文が無い → 原文をそのまま `translated: false` として手順 9 へ（Claude API を呼ばない）
 7. Claude API を呼ぶ（§5、R-07-1, R-07-7）。訳さない側は送らない（description を訳さないなら null、README を訳さないなら空の配列を送る）
+   - 呼ぶ前に: その件の E-TRANSLATE-FAILED が直近 1 分に 3 回あれば、呼ばずに E-TRANSLATE-FAILED（失敗し続ける件に費用をかけ続けない。失敗の時刻はメモリだけに持ち、訳せたら消す）。ログに 1 行
    - 認証情報が無い・認証に失敗（SDK の AuthenticationError・PermissionDeniedError、認証情報が見つからないことによる SDK の初期化の失敗）→ E-TRANSLATE-AUTH。保存しない
    - それ以外の API エラー・接続できない・30 秒×2 回で得られない・`stop_reason` が `end_turn` 以外・`parsed_output` が null・paragraphs の数が送った数と違う・送った description に null が返った → E-TRANSLATE-FAILED。保存しない
 8. 訳さなかった側には原文を入れる。truncated が true で、訳文の最後の段落が「…」で終わらないときは「…」を足す（R-07-8）。応答の `usage.input_tokens` と `usage.output_tokens` を owner/name とともにサーバーのログに 1 行出す（N-07）。認証情報はログに出さない（R-07-12）
