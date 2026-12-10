@@ -12,6 +12,7 @@ import {
   type Store,
   type TranslationEntry,
 } from "./store.ts";
+import { startJob, type JobResult } from "./job.ts";
 import { extractExcerpt, fetchReadme } from "./readme.ts";
 import { fetchTrending, isValidName, isValidOwner } from "./trending.ts";
 import {
@@ -29,8 +30,10 @@ export type AppDeps = {
   fetch: typeof fetch;
   now: () => Date;
   log: (line: string) => void;
-  /** API-04 の成功の後に呼ぶ（JOB-01 を始める。05 API-04 Process 7） */
-  onRefreshed?: (snapshot: Snapshot) => void;
+  /** API-04 の成功の後に JOB-01 を始めるか（05 API-04 Process 7）。既定は始める */
+  runJob?: boolean;
+  /** JOB-01 が終わった・止まったときに呼ぶ */
+  onJobFinished?: (result: JobResult) => void;
   /** Claude API のクライアントを作る（05 §5）。作れないとき（認証情報が無い）は投げる */
   claude?: () => ClaudeClient;
   /** 翻訳に使うモデル（環境変数 TRANSLATE_MODEL。06 §4） */
@@ -83,6 +86,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // API-04 一覧の更新。取得中にもう一度来たら同じ結果を待つ（R-08-2）
   let inflight: Promise<Snapshot> | null = null;
+  let job: { stop(): void } | undefined;
   async function refresh(): Promise<Snapshot> {
     const repos = await fetchTrending(deps.fetch, log);
     const keys = new Set(repos.map(repoKey));
@@ -100,7 +104,16 @@ export function createApp(deps: AppDeps): Hono {
       translations: keep(previous?.translations ?? {}),
     };
     await store.replace(next);
-    deps.onRefreshed?.(next);
+    // 前の JOB-01 を止め、新しい一覧について始める。結果は待たない（API-04 Process 7）
+    job?.stop();
+    if (deps.runJob ?? true) {
+      job = startJob(next.repos, {
+        readme: (r) => readmeFor(r.owner, r.name),
+        translation: (r) => translationFor(repoKey(r)),
+        log,
+        onFinished: deps.onJobFinished,
+      });
+    }
     return next;
   }
   app.post("/api/trending/refresh", async (c) => {
@@ -111,7 +124,19 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // API-02 README の冒頭。1 件につき 1 回だけ取りに行き、保存して使い回す（R-05-7）
+  // 同じ件に同時に来た要求（画面と JOB-01 を含む）は 1 つにまとめる（05 API-02・API-03 冪等性）
   const readmeInflight = new Map<string, Promise<ReadmeEntry>>();
+  function readmeFor(owner: string, name: string): Promise<ReadmeEntry> {
+    const key = `${owner}/${name}`;
+    let pending = readmeInflight.get(key);
+    if (!pending) {
+      pending = loadReadme(owner, name).finally(() =>
+        readmeInflight.delete(key),
+      );
+      readmeInflight.set(key, pending);
+    }
+    return pending;
+  }
   async function loadReadme(owner: string, name: string): Promise<ReadmeEntry> {
     const key = `${owner}/${name}`;
     const saved = store.get()?.readmes[key];
@@ -143,15 +168,7 @@ export function createApp(deps: AppDeps): Hono {
     if (!isValidOwner(owner) || !isValidName(name)) {
       throw new ApiError(400, "E-VALIDATION", "Invalid owner or name.");
     }
-    const key = `${owner}/${name}`;
-    let pending = readmeInflight.get(key);
-    if (!pending) {
-      pending = loadReadme(owner, name).finally(() =>
-        readmeInflight.delete(key),
-      );
-      readmeInflight.set(key, pending);
-    }
-    const entry = await pending;
+    const entry = await readmeFor(owner, name);
     if (entry.status === "none") {
       throw new ApiError(
         404,
@@ -164,6 +181,16 @@ export function createApp(deps: AppDeps): Hono {
 
   // API-03 訳文。同じ原文は 1 回だけ訳して保存する（R-07-6）
   const translationInflight = new Map<string, Promise<TranslationEntry>>();
+  function translationFor(key: string): Promise<TranslationEntry> {
+    let pending = translationInflight.get(key);
+    if (!pending) {
+      pending = loadTranslation(key).finally(() =>
+        translationInflight.delete(key),
+      );
+      translationInflight.set(key, pending);
+    }
+    return pending;
+  }
   async function loadTranslation(key: string): Promise<TranslationEntry> {
     const snapshot = store.get();
     const repo = snapshot?.repos.find((r) => repoKey(r) === key);
@@ -231,15 +258,7 @@ export function createApp(deps: AppDeps): Hono {
     if (!isValidOwner(owner) || !isValidName(name)) {
       throw new ApiError(400, "E-VALIDATION", "Invalid owner or name.");
     }
-    const key = `${owner}/${name}`;
-    let pending = translationInflight.get(key);
-    if (!pending) {
-      pending = loadTranslation(key).finally(() =>
-        translationInflight.delete(key),
-      );
-      translationInflight.set(key, pending);
-    }
-    const entry = await pending;
+    const entry = await translationFor(`${owner}/${name}`);
     return c.json({
       description: entry.description,
       paragraphs: entry.paragraphs,

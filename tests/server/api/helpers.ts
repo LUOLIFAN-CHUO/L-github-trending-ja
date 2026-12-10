@@ -68,6 +68,8 @@ export async function startApp(dir: string, deps: Partial<AppDeps> = {}) {
     fetch: deps.fetch ?? fakeFetch(() => html("unexpected", 500)).fetch,
     now: deps.now ?? (() => new Date("2026-12-10T00:41:00.000Z")),
     log,
+    // JOB-01 は止めておく（TC-16 の前提）。裏の取得を確かめる試験だけ runJob: true を渡す
+    runJob: false,
     ...deps,
   });
   return { app, store, logs };
