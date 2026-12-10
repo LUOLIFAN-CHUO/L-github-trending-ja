@@ -11,6 +11,7 @@
     "build": "esbuild src/client/main.ts --bundle --format=esm --platform=browser --outfile=dist/client/app.js",
     "build:site": "node src/public/build-site.ts",
     "preview:site": "node src/public/preview-site.ts",
+    "publish:site": "node src/public/run-publish.ts",
     "typecheck": "tsc --noEmit",
     "format:check": "prettier --check .",
     "test": "vitest run",
