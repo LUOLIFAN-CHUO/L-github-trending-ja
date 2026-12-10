@@ -1,170 +1,97 @@
-# Spec: GitHub トレンド・スワイプビューア
+# Spec: GitHub トレンド・スワイプビューア公開版
 
-> 進行モード: light / 開発モデル: ウォーターフォールモデル（設計凍結 2026-12-10、タグ `design-frozen`）
-> この仕様は設計書（`docs/design/`）にリンクするだけで、画面・データ・契約の中身は書き写さない。食い違ったら設計書が正。
+> 進行モード: light / 開発モデル: ウォーターフォールモデル / 設計タグ: `public-design-frozen` / モックタグ: `public-mock-agreed`
 
 ## Objective
 
-本人 1 人が、自分の PC（Windows + WSL2）で、今日の GitHub トレンド（全言語）を TikTok のように 1 件ずつ送りながら読み、使えるものがあればすぐ GitHub で開けるようにする（P- と U-01 は [01-request.md](docs/design/01-request.md)）。
+ふだん GitHub をあまり使わない人（U-02）が、公開 Web サイトでトレンドを 1 件ずつ読み、試したいツールを見つけられるようにする。運営者（U-03）も日々利用し、共通の日次データの更新と運用負担を確認できる。[要求定義 §7](docs/design/01-request.md#7-公開版の要求定義) の J-02・J-03 を対象にする。
 
-作るものは [02-requirements.md](docs/design/02-requirements.md) の F-01〜F-09 のすべて。受入基準は同じ文書の AC-01-1〜AC-09-6（58 件）、業務ルールは R-（58 件）、非機能要件は N-01〜N-07。
-
-| F- | 機能 | 主な受入基準 |
-|----|------|------------|
-| F-01 | 更新を押したときだけ今日のトレンドを取得する | AC-01-1〜AC-01-4 |
-| F-02 | 1 件ずつ表示する（取得時刻を含む） | AC-02-1〜AC-02-5 |
-| F-03 | → / ← で送り、端で止める | AC-03-1〜AC-03-6 |
-| F-04 | Enter で GitHub を新しいタブで開く | AC-04-1, AC-04-2 |
-| F-05 | README の冒頭を表示する | AC-05-1〜AC-05-10 |
-| F-06 | 読込中・失敗・再試行、更新の失敗の知らせ | AC-06-1〜AC-06-7 |
-| F-07 | 説明と README の冒頭を中国語に訳し、T で原文と切り替える | AC-07-1〜AC-07-13 |
-| F-08 | 更新ボタンと R キー | AC-08-1〜AC-08-5 |
-| F-09 | 保存し、開き直し・起動し直しでも読める。更新の後に全件の README と訳を裏で取る | AC-09-1〜AC-09-6 |
+初回公開の対象は、[要件定義 §6](docs/design/02-requirements.md#6-公開版の要件定義) の F-10〜F-16 と N-08〜N-11 の全体。閲覧は無料で、ログインと利用者による API キーの設定は不要。既存の自用版の操作と検査は、[設計索引 §1〜§5](docs/design/README.md) を参照する。
 
 ## Design Documents
 
-| 文書 | 決めていること | 持つ ID |
-|------|--------------|--------|
-| [docs/design/README.md](docs/design/README.md) | 索引、段、トレーサビリティ表、決定の記録 | — |
-| [01-request.md](docs/design/01-request.md) | 課題・利用者・ジャーニー、§6 制約と技術前提 | P-, U-, J- |
-| [02-requirements.md](docs/design/02-requirements.md) | 機能・業務ルール・受入基準・非機能要件・用語 | F-, R-, AC-, N- |
-| [03-screens.md](docs/design/03-screens.md) | 画面 S-01 の全要素・状態・操作・文言・デザイントークン | S-, E-（要素） |
-| [mocks/screens.html](docs/design/mocks/screens.html) | 見た目の正（タグ `mock-agreed`）。CSS とトークンはここから写す | — |
-| [04-data-model.md](docs/design/04-data-model.md) | 保存ファイル（T-01 snapshot、T-02 readmes、T-03 translations）の形・不変条件・書き込み手順 | T- |
-| [05-api-ipo.md](docs/design/05-api-ipo.md) | API-01〜API-04 と JOB-01 の入力・処理・出力・エラー、外部呼び出し（GitHub、Claude API の呼び方と system の文） | API-, JOB-, E-（エラーコード） |
-| [06-runtime.md](docs/design/06-runtime.md) | 実行環境 ENV-01、起動・停止、環境変数、保存ファイルの場所、ログ | ENV- |
-| [07-verification.md](docs/design/07-verification.md) | 全 AC を受け持つテストケース TC-01〜TC-66 と、テストの置き場所・偽の外部 | TC- |
+公開版に適用する設計と対応 ID は以下のとおり。画面要素、データ型、操作の契約、判定手順はリンク先を正とする。
+
+| 文書 | 対象 |
+|------|------|
+| [設計索引 §6](docs/design/README.md#6-公開版の設計) | 凍結タグ、各設計段、機能と検証の対応 |
+| [要求定義 §7](docs/design/01-request.md#7-公開版の要求定義) | P-04〜P-06、U-02・U-03、J-02・J-03、技術前提 |
+| [要件定義 §6](docs/design/02-requirements.md#6-公開版の要件定義) | F-10〜F-16、AC 18 件、業務ルール R、N-08〜N-11 |
+| [画面設計 §4](docs/design/03-screens.md#4-公開版の画面構成) · [凍結済みモック](docs/design/mocks/public.html) | S-02 と E-01〜E-15。外観は承認済みモックに合わせる |
+| [実行トリガと実行単位](docs/design/08-execution-triggers.md) | JOB-02 の初回準備、定時起動、手動再実行 |
+| [データモデル §7](docs/design/04-data-model.md#7-公開版のデータモデル) | T-04、T-05 |
+| [API・IPO 契約 §7](docs/design/05-api-ipo.md#7-公開版の契約) | API-05、API-06、JOB-02 |
+| [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) | ENV-02。配信、ジョブ、設定、復旧と運用 |
+| [検証設計 §6](docs/design/07-verification.md#6-公開版の検証設計) | TC-70〜TC-83 |
 
 ## Tech Stack
 
-[01-request.md §6 技術前提](docs/design/01-request.md) のとおり。版はここに書かない（土台作成のタスクで、レジストリと公式のリリース情報から互換性のある最新の安定版を選び、`package-lock.json` に残し、01 §6「選定した版」に書き戻す）。
-
-| 役割 | 使うもの | 出どころ |
-|------|---------|---------|
-| 実行環境 | Node.js（22.18 以上。`.ts` をそのまま動かす） | 06 §1 |
-| 言語 | TypeScript（サーバーも画面も） | 01 §6 |
-| サーバー | Hono、`@hono/node-server` | 01 §6 |
-| trending の HTML の読み取り | cheerio | 05 API-04（AI 既定） |
-| README の Markdown の字句解析 | marked | 05 API-02（AI 既定） |
-| 翻訳 | `@anthropic-ai/sdk`、zod（構造化出力） | 05 §5 |
-| 画面の束ね | esbuild | 06 §2 |
-| 書体 | `lxgw-wenkai-screen-webfont`（手元のサーバーから `/fonts/` で配信） | 01 §6、06 §3 |
-| テスト | Vitest、happy-dom（画面の結合テスト） | 07 |
-| 型の検査 | TypeScript（`tsc`、出力しない） | この仕様（AI 既定） |
-| 書式の検査 | Prettier（検査モードのみ） | この仕様（AI 既定） |
-
-画面はフレームワークも部品キットも使わない（HTML + TypeScript + 手書きの CSS）。
+- 公開画面は HTML、TypeScript、手書き CSS。既存の esbuild と霞鹜文楷のフォント素材を使う。
+- 日次処理は Node.js と TypeScript。GitHub 取得、README 抽出、Claude 連携は、既存の cheerio、marked、Anthropic SDK、zod と関連コードを再利用する。
+- 公開は GitHub Actions と Cloudflare Workers Static Assets。配信に Wrangler を使う。設定と構成は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) に従う。
+- 既存の実行要件と依存の版は `package.json` と `package-lock.json` を正とする。追加ツールの版は導入時に公式情報と互換性を確かめ、固定する。
 
 ## Commands
 
-毎コミット前に `npm run check` を通す（中身は下の型・書式・テスト）。どれも検査モードで、ファイルを書き換えない。
+現時点で実行できるコマンドは、リポジトリの既存スクリプトに従う。
 
-```
-Install:      npm ci                     # 初回の土台作成だけ npm install
-Start:        npm start                  # = npm run build してから node src/server/main.ts
-Build:        npm run build              # esbuild で src/client/main.ts を dist/client/app.js に束ねる
-Typecheck:    npm run typecheck          # tsc --noEmit
-Format check: npm run format:check       # prettier --check .
-Test:         npm test                   # vitest run
-Every commit: npm run check              # typecheck → format:check → test
-Format (手で): npx prettier --write {変更したファイル}   # 検査ではない。触ったファイルだけに使う
-```
+| 用途 | コマンド | 現在の対象 |
+|------|----------|------------|
+| 依存の復元 | `npm ci` | ロックファイルの依存 |
+| 自用版の起動 | `npm start` | ローカルの既存ビューア |
+| 自用版の画面ビルド | `npm run build` | `dist/client/app.js` |
+| 型検査 | `npm run typecheck` | TypeScript の型検査 |
+| 書式検査 | `npm run format:check` | Prettier の検査モード |
+| 自動テスト | `npm test` | Vitest |
+| コミット前の検査 | `npm run check` | 型検査、書式検査、自動テストの順 |
 
-- `.prettierignore` に `docs/design/mocks/`、`dist/`、`package-lock.json`、`tests/fixtures/`、`*.md` を入れる。凍結したモック、保存した外部のページ、設計書・仕様・計画の文書は書式の道具が絶対に書き換えないようにする。
-- これらのコマンドは土台作成のタスク（T1）で `package.json` に入る。それまでは動かない。
-- esbuild・tsc・Vitest のフラグと設定の書き方は、土台作成のときに各公式文書で確かめ、確かめた URL をコミットメッセージに残す。
+公開版のビルド、ローカルプレビュー、日次生成、配信の入口は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) と JOB-02 に従って実装する。追加するコマンドは実装計画の対応タスクに記録し、入口の追加と同じ変更でこの表に反映する。凍結済みモックは既存の `.prettierignore` の `docs/design/mocks/` で書式検査の対象から外す。
 
 ## Project Structure
 
-```
-src/
-  server/
-    main.ts          → 起動（PORT・127.0.0.1 で待ち受け、起動の 1 行、保存の読み込み）
-    app.ts           → Hono のアプリ。API-01〜API-04 と静的ファイルの配信。テストはこれを app.request() で呼ぶ
-    errors.ts        → 共通エラー形式と E- コード（05 冒頭）
-    trending.ts      → API-04 の取得と HTML の読み取り（05 API-04 Process 2〜5）
-    readme.ts        → README の取得と冒頭の取り出し（05 API-02）
-    translate.ts     → 中国語の判定と Claude API の呼び出し（05 API-03、§5）
-    store.ts         → T-01 の読み込み・書き込みの列・一時ファイル経由の置き換え（04 §5・§6）
-    job.ts           → JOB-01（同時 3 件、止められる）
-  client/
-    index.html       → モックの HTML から写す（03「実装への転記」）
-    main.ts          → 状態・キー操作・描画（モックの script から写す）
-    api.ts           → API-01〜API-04 の呼び出し
-    styles/
-      tokens.css     → 03 のトークン
-      app.css        → モックの CSS
-tests/
-  fixtures/          → trending の HTML、README の Markdown（07 前提環境）
-  server/unit/       → TC-01〜TC-09, TC-57
-  server/api/        → TC-10〜TC-29
-  client/            → TC-30〜TC-49
-dist/client/         → 束ねた app.js（git に入れない）
-docs/design/         → 設計書（正）
-```
+| 場所 | 役割 |
+|------|------|
+| `src/client/`、`src/server/` | 自用版の既存入口と実装。閲覧、取得、抽出、翻訳のうち公開版に共通する処理を再利用する |
+| `src/public/`（追加） | S-02 の入口、T-04 の検証、公開カタログを生成する JOB-02。ブラウザ入口と日次処理入口を分ける |
+| `.github/workflows/`（追加） | [実行トリガ](docs/design/08-execution-triggers.md) から JOB-02 を実行する定義 |
+| `tests/` | 自用版の回帰テストと公開版の自動検証。外部応答の固定データは `tests/fixtures/` に置く |
+| `dist/site/`（生成物） | ENV-02 に配信する静的成果物 |
+| `docs/design/` | 公開版の設計と、承認済みの `mocks/public.html` |
+
+`src/public/` は公開版の入口の置き場所として選んだ実装上の既定。既存の実装に適した共通処理は、インターフェースを保って使う。
 
 ## Code Style
 
-- サーバーのコードは Node の型の取り除きでそのまま動く書き方だけを使う（enum・namespace・コンストラクタ引数のプロパティを使わない。型だけの import は `import type`、相対 import は `.ts` まで書く）。
-- 名前: 変数・関数は camelCase、型は PascalCase、ファイルは kebab-case か 1 語。エラーコードは設計書の `E-…` の文字列をそのまま使う。
-- 画面に出す文字は設計書の文言（03）をそのまま使い、言い換えない。外から来た文字（説明・README・訳文）は `textContent` で入れ、`innerHTML` に入れない（R-05-2, R-07-9）。
-- 外部（`fetch`、Claude のクライアント、時刻、保存の置き場所）は引数で渡し、テストで差し替えられるようにする。
-- コメントは「なぜ」だけ。設計書の ID を書いてよい。
+- 変数・関数は camelCase、型は PascalCase、ファイルは kebab-case。Node.js で直接実行する TypeScript は既存と同じ型の書き方を使い、型だけのインポートは `import type` にする。
+- 外部から来る説明・README・訳文はプレーンテキストとして描画する。画面文言とスタイルは S-02 と凍結済みモックに合わせる。
+- 外部通信、Claude クライアント、時計、配信をテストで差し替えられる境界に置く。カタログは読み込みと公開前の両方で T-04 と照合する。
+
+[既存のカード描画](src/client/render.ts) での表示例。
 
 ```ts
-import type { Context } from "hono";
-
-export type ErrorCode = "E-NO-DATA" | "E-UPSTREAM-UNREACHABLE" | "E-UPSTREAM-STATUS"; // 抜粋
-
-export function errorResponse(
-  c: Context,
-  status: 400 | 404 | 500 | 502 | 503,
-  code: ErrorCode,
-  message: string,
-  details?: Record<string, unknown>,
-) {
-  // 05 冒頭の共通エラー形式。details は表にあるときだけ付ける
-  return c.json({ error: { code, message, ...(details ? { details } : {}) } }, status);
-}
+$("repo-owner").textContent = `${r.owner} /`;
+$("repo-name").textContent = r.name;
 ```
 
 ## Testing Strategy
 
-[07-verification.md](docs/design/07-verification.md) が正。要点だけ:
-
-- 自動（`npm test`）: TC-01〜TC-49 と TC-57。サーバーは Node 環境、画面は happy-dom 環境で動かす。
-- 自動のテストは外へつながらない。github.com と api.github.com は `fetch` を差し替え、Claude API は偽のクライアントにする。保存ファイルは `XDG_DATA_HOME` をテストごとの一時ディレクトリにする。
-- テストを先に書く（失敗を確かめてから実装する）。各タスクは自分の受け持つ TC が通ってから終わる。
-- 手動（本人）: TC-50〜TC-56, TC-58 は ENV-01 で実際の GitHub と Claude API を使う。見た目の一致 TC-60〜TC-66 はモックと並べて比べる。
-- 固定データ・偽の応答・偽のクライアントで通っただけでは、完成とは数えない。手動の確認が済むまで「確認待ち」と報告する。
+- `npm run check` で自用版の回帰と、実装済みの公開版の自動検証を実行する。既存の Vitest と happy-dom を使い、画面の見た目と操作は Chromium でも確かめる。
+- 自動テストでは GitHub、Claude、配信境界を固定応答にする。データ検証、カード描画、日次処理、旧版の維持は [TC-70〜TC-83](docs/design/07-verification.md#6-公開版の検証設計) の対応ケースを判定する。
+- 実データの初回配信、定時動作、集計の確認とロールバックは、承認済みの ENV-02 プレビューで確認する。未実施の外部検証は、未実施として記録する。
 
 ## Boundaries
 
-- **Always:**
-  - コミット前に `npm run check` を通す。
-  - 設計書と食い違う形（画面・契約・保存の形）を作るときは、同じコミットで設計書を直し、索引 §5 に 1 行足す（設計パリティ）。
-  - 認証情報は環境変数 `ANTHROPIC_API_KEY` から SDK に読ませるだけにする。ログ・応答・保存ファイル・束ねた JS に出さない。
-  - `git add` と `git commit` は別々の素のコマンドで実行する。
-- **Ask first:**
-  - Tech Stack の表に無い依存を足すとき。
-  - 本人に見える形が変わる設計の変更（`/bootcamp-design` に戻る）。
-  - 実際の Claude API を呼ぶ確認（費用が掛かる。手動の TC で本人が行う）。
-  - 新しいブランチを切るとき。
-- **Never:**
-  - API キーや `.env` をコミットする。キーの値を書く。
-  - 自動のテストで実際の GitHub・Claude API を呼ぶ。本人の保存ファイル（`~/.local/share/github-trending-viewer/`）に触る。
-  - 凍結したモックを書式の道具や手作業で書き換える（変えるのは設計パリティ経由だけ）。
-  - push、マージ。
-  - 失敗するテストを、本人の了承なしに消す・飛ばす。
+- **Always:** コミット前に `npm run check` を通し、公開版の変更を F・AC・TC に対応づける。凍結済みの画面・データ・契約・実行条件を変える提案は設計に戻して記録する。`git add` と `git commit` は別々の素のコマンドとして実行する。
+- **Ask first:** 設計で合意した技術に含まれない依存の追加、実際に費用が発生する Claude API 呼び出し、外部環境への公開・設定変更、合意した仕様の変更、新しいブランチの作成。
+- **Never:** API キーを成果物・ログ・リポジトリに出す。自動テストで実サービスや本人の保存ファイルに触る。凍結済みモックを書式ツールで変更する。本人の了承なしに失敗したテストを削除・スキップする。push、マージを行う。
 
 ## Success Criteria
 
-- `npm run check` が通り、自動の TC-01〜TC-49, TC-57 がすべて成功する。
-- 02 の F-01〜F-09 がすべて実装され、モックの代わりの仮の処理が残っていない。
-- 本人が ENV-01 で手動の TC-50〜TC-56, TC-58 を行い、すべて基準を満たす（特に TC-50: 「获取」から 5 秒以内に 1 件目、全件を 5 分以内に見終える。TC-55: 起動し直してネットワークを切っても前回の内容が読める）。
-- 見た目の一致 TC-60〜TC-66 で、実装がモックと一致する（不一致は実装の誤りかモックの穴かを切り分けて直す）。
-- 01 §6 の「選定した版」が埋まっている。
+- F-10〜F-16 を実装し、[設計索引 §6.1](docs/design/README.md#61-公開版の追跡表) に沿って 18 件の AC と N-08〜N-11 を確認する。
+- 実装した公開画面が `public-mock-agreed` の S-02 と一致する。TC-70〜TC-83 のうち、検証設計が自動と手動に割り当てた手順をそれぞれ実行する。
+- 実際のランキングでの初回公開、運用情報と配信の復旧を、承認済みプレビューで TC-70、TC-79、TC-81 に沿って確認する。定時更新と手動再実行は TC-75、TC-82 の実行環境での確認も行う。
+- `npm run check` が通り、公開版と既存の自用版の確認結果を区別して報告できる。
 
 ## Open Questions
 
-なし（設計凍結の時点で未決定の点は無い）。
+公開版の設計判断は凍結済み。公開に必要なアカウント・設定値と外部サービスを使う検証は、[ENV-02](docs/design/06-runtime.md#10-公開版の実行環境) の公開準備として扱う。
