@@ -102,3 +102,49 @@ describe("API-05 retry", () => {
     ]);
   });
 });
+
+describe("S-02 display languages", () => {
+  it("changes copy and translations without moving to a different date or card", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(new Response(data));
+    await mountViewer(fetchFn);
+    element("next").click();
+    document.querySelector<HTMLButtonElement>('[data-language="ja"]')!.click();
+    expect(document.documentElement.lang).toBe("ja");
+    expect(document.title).toBe("GitHub トレンド");
+    expect(element("repo-name").textContent).toBe("drawio");
+    expect(element("source-status").textContent).toContain("原文");
+    expect(element("source-status").hidden).toBe(false);
+    expect(element("original").hidden).toBe(true);
+    element("previous").click();
+    expect(element("description").textContent).toBe(
+      "近くの端末とファイルを共有。",
+    );
+    key("T");
+    expect(element("description").textContent).toBe(
+      "Share files with nearby devices.",
+    );
+    expect(element("original").getAttribute("aria-pressed")).toBe("true");
+    document
+      .querySelector<HTMLButtonElement>('[data-language="zh-CN"]')!
+      .click();
+    expect(element("description").textContent).toBe("与附近的设备共享文件。");
+    expect(element("count").textContent).toBe("第 1 / 2 个");
+    expect(localStorage.getItem("trending-language")).toBe("zh-CN");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders tag-like text literally and hides the toggle when the texts match", async () => {
+    const payload = JSON.parse(data);
+    const repo = payload.editions[0].repos[0];
+    repo.original = {
+      description: "<b>origin</b>",
+      paragraphs: ["<b>source</b>"],
+    };
+    repo.translations.en = repo.original;
+    await mountViewer(async () => Response.json(payload));
+    expect(element("description").textContent).toBe("<b>origin</b>");
+    expect(element("readme-body").textContent).toBe("<b>source</b>");
+    expect(element("card").querySelector("b")).toBeNull();
+    expect(element("original").hidden).toBe(true);
+  });
+});

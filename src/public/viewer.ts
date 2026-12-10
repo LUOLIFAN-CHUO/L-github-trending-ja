@@ -1,15 +1,10 @@
 import { japanDate } from "./catalog.ts";
 import type { Edition } from "./catalog.ts";
+import { getLocale, isLocale, rememberLocale } from "./locale.ts";
+import { messages } from "./messages.ts";
 import { readCatalog } from "./read-catalog.ts";
 
-const statusCopy = {
-  loading: ["Loading the ranking…", "Getting the published edition ready."],
-  empty: [
-    "The first edition is on its way",
-    "Check back once the ranking is published.",
-  ],
-  error: ["We couldn’t load the ranking", "Reload the page to try again."],
-};
+type Status = "loading" | "empty" | "error";
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -93,15 +88,43 @@ export async function mountViewer(
   let editions: Edition[] = [];
   let editionIndex = 0;
   let repoIndex = 0;
+  let locale = getLocale(navigator.language);
+  let showOriginal = false;
+  let currentStatus: Status = "loading";
+  const languageButtons =
+    app.querySelectorAll<HTMLButtonElement>("[data-language]");
+  const originalButton = element<HTMLButtonElement>("original");
 
-  function renderStatus(status: keyof typeof statusCopy) {
+  function renderCopy() {
+    const copy = messages[locale];
+    document.documentElement.lang = locale;
+    document.title = copy.title;
+    app.querySelectorAll<HTMLElement>("[data-copy]").forEach((node) => {
+      const key = node.dataset.copy as keyof typeof copy;
+      node.textContent = copy[key];
+    });
+    element("languages").setAttribute("aria-label", copy.language);
+    element("pager").setAttribute("aria-label", copy.browse);
+    languageButtons.forEach((button) => {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.language === locale),
+      );
+    });
+    notice.textContent = copy.stale;
+  }
+
+  function renderStatus(status: Status) {
+    currentStatus = status;
     app.setAttribute("aria-busy", String(status === "loading"));
     for (const id of ["card", "dates", "date-label", "position", "pager"]) {
       element(id).hidden = true;
     }
     notice.hidden = true;
     statusSection.hidden = false;
-    const [title, detail] = statusCopy[status];
+    const copy = messages[locale];
+    const title = copy[status];
+    const detail = copy[`${status}Detail`];
     setText("status-title", title);
     setText("status-text", detail);
     element("loading").hidden = status !== "loading";
@@ -117,8 +140,8 @@ export async function mountViewer(
       month: "short",
       day: "numeric",
     };
-    const shortDate = new Intl.DateTimeFormat("en", options);
-    const fullDate = new Intl.DateTimeFormat("en", {
+    const shortDate = new Intl.DateTimeFormat(locale, options);
+    const fullDate = new Intl.DateTimeFormat(locale, {
       ...options,
       year: "numeric",
     });
@@ -136,6 +159,7 @@ export async function mountViewer(
         button.addEventListener("click", () => {
           editionIndex = index;
           repoIndex = 0;
+          showOriginal = false;
           renderCard();
         });
         return button;
@@ -146,28 +170,52 @@ export async function mountViewer(
   function renderCard() {
     const edition = editions[editionIndex];
     const repo = edition.repos[repoIndex];
-    const formatter = new Intl.NumberFormat("en");
+    const formatter = new Intl.NumberFormat(locale);
+    const copy = messages[locale];
+    const translation = repo.translations[locale];
+    const canToggle =
+      translation !== null &&
+      (translation.description !== repo.original.description ||
+        translation.paragraphs.some(
+          (paragraph, index) => paragraph !== repo.original.paragraphs[index],
+        ));
+    const texts = !showOriginal && translation ? translation : repo.original;
     for (const [index, date] of Array.from(dates.children).entries()) {
       date.setAttribute("aria-pressed", String(index === editionIndex));
     }
     setText("owner", repo.owner + " /");
     setText("repo-name", repo.name);
     setText("added", "+" + formatter.format(repo.starsToday));
-    setText("description", repo.original.description ?? "");
-    element("description").hidden = repo.original.description === null;
+    setText("description", texts.description ?? "");
+    element("description").hidden = texts.description === null;
+    element("description").lang = texts === translation ? locale : "";
     setText("technology", repo.language ?? "");
     element("technology").parentElement!.hidden = repo.language === null;
     setText("stars", formatter.format(repo.stars));
     setText(
       "readme-body",
       repo.readmeStatus === "available"
-        ? repo.original.paragraphs.join("\n\n")
-        : "README unavailable for this project.",
+        ? texts.paragraphs.join("\n\n")
+        : copy.missingReadme,
     );
     element("readme-body").style.whiteSpace = "pre-line";
+    element("readme-body").lang =
+      repo.readmeStatus !== "available" || texts === translation ? locale : "";
+    originalButton.hidden = !canToggle;
+    originalButton.setAttribute(
+      "aria-pressed",
+      String(showOriginal && canToggle),
+    );
+    element("translation-hint").hidden = !canToggle;
+    setText("original-label", showOriginal ? copy.translated : copy.original);
+    const sourceStatus = element("source-status");
+    sourceStatus.hidden =
+      translation !== null ||
+      (texts.description === null && texts.paragraphs.length === 0);
+    sourceStatus.textContent = copy.missingTranslation;
     github.href = "https://github.com/" + repo.owner + "/" + repo.name;
     const count = repoIndex + 1 + " / " + edition.repos.length;
-    setText("count", count);
+    setText("count", locale === "zh-CN" ? `第 ${count} 个` : count);
     element("progress").style.width =
       ((repoIndex + 1) / edition.repos.length) * 100 + "%";
     previous.disabled = repoIndex === 0;
@@ -204,6 +252,7 @@ export async function mountViewer(
       card.classList.add(delta > 0 ? "slide-next" : "slide-prev");
     }
     repoIndex = target;
+    showOriginal = false;
     renderCard();
     if (focused === previous && previous.disabled) next.focus();
     if (focused === next && next.disabled) previous.focus();
@@ -219,18 +268,39 @@ export async function mountViewer(
     editions = result.catalog.editions;
     editionIndex = 0;
     repoIndex = 0;
+    showOriginal = false;
     statusSection.hidden = true;
     app.setAttribute("aria-busy", "false");
     for (const id of ["card", "dates", "date-label", "position", "pager"]) {
       element(id).hidden = false;
     }
     notice.hidden = editions[0].date >= japanDate(now());
-    notice.textContent =
-      "Today’s edition isn’t available yet. Showing the last published edition.";
     renderDates();
     renderCard();
   }
 
+  function toggleOriginal() {
+    if (card.hidden || originalButton.hidden) return;
+    showOriginal = !showOriginal;
+    renderCard();
+  }
+
+  for (const button of languageButtons) {
+    button.addEventListener("click", () => {
+      const chosen = button.dataset.language;
+      if (!isLocale(chosen) || chosen === locale) return;
+      locale = chosen;
+      showOriginal = false;
+      rememberLocale(locale);
+      renderCopy();
+      if (card.hidden) renderStatus(currentStatus);
+      else {
+        renderDates();
+        renderCard();
+      }
+    });
+  }
+  originalButton.addEventListener("click", toggleOriginal);
   previous.addEventListener("click", () => move(-1));
   next.addEventListener("click", () => move(1));
   retry.addEventListener("click", () => void loadCatalog());
@@ -250,8 +320,10 @@ export async function mountViewer(
       event.preventDefault();
       move(event.key === "ArrowRight" ? 1 : -1);
     }
+    if (event.key.toLowerCase() === "t") toggleOriginal();
     if (event.key === "Enter" && !target.closest("a, button, summary"))
       github.click();
   });
+  renderCopy();
   await loadCatalog();
 }
