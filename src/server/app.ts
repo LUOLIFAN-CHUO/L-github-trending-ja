@@ -56,6 +56,19 @@ const DEFAULT_ROOTS: StaticRoots = {
 const FONT_PATH =
   /^\/fonts\/(style\.css|lxgwwenkai[a-z]*\.css|files\/[A-Za-z0-9._-]+\.woff2)$/;
 
+// 05 冒頭「要求の出どころ」。手元の名前で来た要求だけ受ける（DNS rebinding を防ぐ）
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
+// 自分の画面から（same-origin）とアドレス欄から（none）だけ。Sec-Fetch-Site が無い（curl など）は通す
+const ALLOWED_FETCH_SITES = new Set(["same-origin", "none"]);
+
+// 06 §3 セキュリティのヘッダ。外の資源もインラインのスクリプトも使わない
+const SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy":
+    "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
 function listBody(s: Snapshot) {
   return { fetchedAt: s.fetchedAt, repos: s.repos };
 }
@@ -64,9 +77,31 @@ export function createApp(deps: AppDeps): Hono {
   const { store, log } = deps;
   const app = new Hono();
 
-  // 05 冒頭の共通ヘッダ。JSON の応答は charset まで書く
+  // 要求の出どころ（05 冒頭）。別の名前で届いた要求と、別のサイトのページからの API の要求は断る
+  app.use("*", async (c, next) => {
+    const url = new URL(c.req.url);
+    if (!LOCAL_HOSTS.has(url.hostname)) {
+      throw new ApiError(403, "E-FORBIDDEN", "Request from another host.");
+    }
+    if (c.req.path.startsWith("/api/")) {
+      const site = c.req.header("sec-fetch-site");
+      const origin = c.req.header("origin");
+      if (
+        (site !== undefined && !ALLOWED_FETCH_SITES.has(site)) ||
+        (origin !== undefined && origin !== url.origin)
+      ) {
+        throw new ApiError(403, "E-FORBIDDEN", "Request from another site.");
+      }
+    }
+    await next();
+  });
+
+  // 05 冒頭の共通ヘッダと 06 §3 のセキュリティのヘッダ。JSON の応答は charset まで書く
   app.use("*", async (c, next) => {
     await next();
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      c.res.headers.set(name, value);
+    }
     if (c.res.headers.get("Content-Type") === "application/json") {
       c.res.headers.set("Content-Type", "application/json; charset=utf-8");
     }

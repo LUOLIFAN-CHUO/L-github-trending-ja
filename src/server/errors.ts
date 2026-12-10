@@ -3,6 +3,7 @@ import type { Context } from "hono";
 // 05 の全エラーコード（共通エラー形式の code）
 export type ErrorCode =
   | "E-NOT-FOUND"
+  | "E-FORBIDDEN"
   | "E-VALIDATION"
   | "E-INTERNAL"
   | "E-NO-DATA"
@@ -16,7 +17,7 @@ export type ErrorCode =
   | "E-TRANSLATE-AUTH"
   | "E-TRANSLATE-FAILED";
 
-export type ErrorStatus = 400 | 404 | 500 | 502 | 503;
+export type ErrorStatus = 400 | 403 | 404 | 500 | 502 | 503;
 
 export type ErrorBody = {
   error: {

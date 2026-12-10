@@ -103,7 +103,7 @@
 |----|---------|------|-----|
 | N-01 | Chrome の開発者ツール Performance で → のキー入力から次のカードの描画まで。保存した一覧が無い状態からの「获取」は、押してから 1 件目までをストップウォッチ | 100 ms 以内 / 5 秒以内 | TC-51, TC-50 |
 | N-02 | 1 件を 10 秒以上表示してから → を押し、README の冒頭（訳文）が出るまでを目視 | 1 秒以内 | TC-52 |
-| N-03 | 待ち受けアドレスの確認、別の機械からの接続、応答・画面・保存ファイルに認証情報が無いこと | 127.0.0.1 のみ。別の機械から開けない。認証情報が 0 か所 | TC-27, TC-53, TC-24 |
+| N-03 | 待ち受けアドレスの確認、別の機械からの接続、応答・画面・保存ファイルに認証情報が無いこと、別の名前・別のサイトからの要求 | 127.0.0.1 のみ。別の機械から開けない。認証情報が 0 か所。別の名前・別のサイトからは 403 | TC-27, TC-53, TC-24, TC-67 |
 | N-04 | キーボードだけで J-01 を通す。1280×720 でスクロールバー、コントラスト、動きを減らす設定 | 全操作可。スクロールなし。4.5:1 以上。動かない | TC-54 |
 | N-05 | 結合テストで外部への要求回数を数える | 一覧は更新 1 回につき 1 回、README・訳は 1 件 1 回（起動し直しても増えない） | TC-11, TC-15, TC-16, TC-21, TC-29 |
 | N-06 | 更新を 3 回した後の保存ファイルの大きさと中身を見る | 1 MB 以下。最新 1 回分の件だけ。認証情報なし | TC-29, TC-55 |
@@ -150,6 +150,7 @@
 | TC-25 | 異常 | API-03 E-VALIDATION, E-NOT-IN-LIST | TC-10 の後 | `GET /api/translation/a%2Fb/c` / `GET /api/translation/a/..` / 保存した一覧に無い `someone/else` | 400 E-VALIDATION / 404 E-NOT-FOUND（URL の正規化でルートに届かない）/ 404 E-NOT-IN-LIST。どれも偽の Claude への呼び出しなし |
 | TC-26 | 正常 | N-07 / API-03 | 偽の Claude が `usage: { input_tokens: 812, output_tokens: 640 }` を返す | API-03 | ログに owner/name と 812・640 を含む行が 1 行出る |
 | TC-27 | 異常 | N-03 / E-NOT-FOUND, E-INTERNAL | サーバーを起動する / 一覧の読み取りが予期しない例外を投げるようにする | 待ち受けアドレスを見る、`GET /api/unknown`、`POST /api/trending/refresh` | 待ち受けは 127.0.0.1 のみ / 404 E-NOT-FOUND / 500 E-INTERNAL。どれも共通エラー形式 |
+| TC-67 | 異常 | N-03 / E-FORBIDDEN / 05 冒頭「要求の出どころ」、06 §3 | — | 1) Host が `evil.example:8787` で `/`・API-01・API-04 2) `Sec-Fetch-Site: cross-site`・`same-site`、`Origin: https://evil.example`・`http://localhost:3000` で API-02・API-03・API-04 3) `same-origin`＋同じ Origin・`none`・Host が 127.0.0.1 4) `/` と API-01 の応答のヘッダ | 1)・2) は 403 E-FORBIDDEN で外への要求なし。3) は通る。4) に 06 §3 のセキュリティのヘッダ（`tests/server/api/origin.test.ts`） |
 | TC-28 | 正常 | F-09 / AC-09-2 / R-09-3 / JOB-01 | 保存ファイルなし。api.github.com は 12 件とも README を 200 ms 後に返し、1 件だけ 500。偽の Claude は訳を返す | `POST /api/trending/refresh` の後、API-02・API-03 を呼ばずに JOB-01 が終わるまで待つ | readmes に 11 件、translations に 12 件（500 の件は説明だけ訳したもの）。api.github.com への同時の要求は常に 3 以下。もう一度 API-04 を呼ぶと、前の JOB-01 は新しい要求を出さずに止まる |
 | TC-29 | 正常 | F-09 / AC-09-3 / R-09-1, R-09-2 / N-05, N-06 / API-04, T-01〜T-03 | TC-28 の後。github.com が、前の 12 件のうち 8 件と新しい 4 件を返す | `POST /api/trending/refresh` を呼び、JOB-01 が終わるまで待つ | 前からの 8 件には README・翻訳の要求が起きない。保存ファイルの repos は新しい 12 件、readmes・translations には今の 12 件の分だけがあり、外れた 4 件の分は無い。ファイルは 1 MB 以下 |
 

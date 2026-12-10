@@ -70,6 +70,7 @@ flowchart LR
 | 束ねた画面 | リポジトリの `dist/client/` | `app.js` | 読み書き | リポジトリごと削除（`.gitignore` 対象） |
 | 依存と書体 | リポジトリの `node_modules/` | npm の依存（書体を含む） | 読み書き | リポジトリごと削除 |
 | ログ | 標準出力（ターミナル） | 起動の 1 行（保存ファイルの場所を含む）、外部への要求の失敗、翻訳ごとのトークン数（N-07）、保存ファイルが読めなかったこと・書けなかったこと、JOB-01 の開始と終了（済んだ件数・失敗した件数）。ファイルには書かない | — | — |
+| セキュリティのヘッダ | 全応答 | `Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`（画面は自分のサーバーの資源だけを読み、他のページに埋め込ませない） | — | — |
 | 認証情報 | 本人のホームの `~/.config/jobmkt/api_key`（ディレクトリ 700・ファイル 600。別のプロジェクトと共用）。起動するときだけ読んで環境変数 `ANTHROPIC_API_KEY` に入れる（`~/.bashrc` の alias `trending`） | Claude API の鍵 | — | このリポジトリには置かない。鍵を替えるときはこのファイルを書き換える |
 
 ## 4. 設定と秘密情報（値は書かない）

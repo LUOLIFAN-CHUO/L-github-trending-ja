@@ -8,6 +8,7 @@
 
 **方式**: HTTP + JSON。ブラウザ（S-01）と、同じ PC で動く手元のサーバー（Hono）の間。パスは `/api/` で始める
 **認証**: なし（N-03）。サーバーは 127.0.0.1 だけで待ち受け、本人の PC の外からは届かない（06 §1）
+**要求の出どころ**（全パス、どの操作の手順より先に確かめる）: Host のホスト名が `localhost` か `127.0.0.1` でなければ 403 `E-FORBIDDEN`（DNS rebinding を防ぐ）。`/api/` 以下は、`Sec-Fetch-Site` があって `same-origin`・`none` 以外のとき、または `Origin` があって要求の origin と違うときも 403 `E-FORBIDDEN`（別のサイトのページから更新・README・訳を起こさせない）。どちらのヘッダも無い要求（curl など）は通す。外へは要求しない。details なし
 **共通エラー形式**: `{ "error": { "code": "E-…", "message": "…", "details": { … } } }` — 全操作で同じ。`details` は操作ごとの表にあるときだけ付け、それ以外は付けない。`message` は開発者向けの英語 1 文で、画面には出さない（画面の文言は 03 が正）
 **共通ヘッダ・共通パラメータ**: 応答は `Content-Type: application/json; charset=utf-8`、`Cache-Control: no-store`
 **ページング**: なし（一覧はその日のトレンド件数だけ）
