@@ -183,3 +183,34 @@ describe("API-02 README の冒頭取得", () => {
     expect((await loadSnapshot(dir, () => {}))?.readmes).toEqual({});
   });
 });
+
+describe("README の本文の大きさ（05 API-02 Process 3）", () => {
+  it("終わらない本文でも 512 KB で読むのをやめ、冒頭を返す", async () => {
+    const encoder = new TextEncoder();
+    let first = true;
+    const endless = () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(
+              encoder.encode(
+                first ? "Intro paragraph.\n\n" : "word ".repeat(10_000),
+              ),
+            );
+            first = false;
+          },
+        }),
+      );
+    const { app } = await refreshed(endless);
+
+    const res = await app.request("/api/readme/magnitudedev/magnitude");
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      paragraphs: string[];
+      truncated: boolean;
+    };
+    expect(body.paragraphs[0]).toBe("Intro paragraph.");
+    expect(body.truncated).toBe(true);
+  });
+});

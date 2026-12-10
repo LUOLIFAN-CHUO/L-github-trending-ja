@@ -1,10 +1,13 @@
 import { lexer, type Token, type Tokens } from "marked";
+import { readLimited } from "./body.ts";
 import { ApiError } from "./errors.ts";
 import { USER_AGENT } from "./trending.ts";
 
 const MAX_CHARS = 400;
 const MAX_PARAGRAPHS = 20;
 const TIMEOUT_MS = 10_000;
+/** 冒頭の 400 文字には十分な量だけ読む（05 API-02 Process 3） */
+const MAX_BODY_BYTES = 512 * 1024;
 
 export type Excerpt = { paragraphs: string[]; truncated: boolean };
 
@@ -156,7 +159,7 @@ export async function fetchReadme(
       },
       signal: controller.signal,
     });
-    body = await res.text();
+    body = await readLimited(res, MAX_BODY_BYTES);
   } catch (err) {
     log(`[github] ${url} E-README-FAILED ${(err as Error).message}`);
     throw new ApiError(502, "E-README-FAILED", "Could not read the README.");

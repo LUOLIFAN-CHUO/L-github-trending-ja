@@ -131,7 +131,7 @@ GET /api/trending
 
 1. 入力を検証する（合わない → E-VALIDATION）
 2. T-02 にその件があれば、それを返して終わる（status が none なら E-README-NOT-FOUND）。GitHub には要求しない（R-05-7, R-09-4）
-3. `GET https://api.github.com/repos/{owner}/{name}/readme` を要求する。ヘッダは `Accept: application/vnd.github.raw+json`、`User-Agent: github-trending-viewer`。10 秒で打ち切る（R-05-9）
+3. `GET https://api.github.com/repos/{owner}/{name}/readme` を要求する。ヘッダは `Accept: application/vnd.github.raw+json`、`User-Agent: github-trending-viewer`。10 秒で打ち切る（R-05-9）。本文は先頭の 512 KB まで読み、超えた分は読まない（冒頭を取るには足りる。巨大な README でメモリと時間を使わない）
 4. 応答で分ける:
    - 200 → 本文を Markdown の原文として次へ
    - 404 → その件が T-01 の repos にあれば T-02 に `status: "none"` を書き（04 §6）、E-README-NOT-FOUND
@@ -241,7 +241,7 @@ GET /api/translation/magnitudedev/magnitude
 **Process**
 
 1. 取得中の API-04 があれば、その結果を待って同じものを返して終わる
-2. `GET https://github.com/trending` を要求する。期間・言語の指定は付けない（＝今日・全言語、R-01-1）。ヘッダは `User-Agent: github-trending-viewer`、`Accept: text/html`。10 秒で打ち切る（R-01-5）。つながらない・打ち切った → E-UPSTREAM-UNREACHABLE
+2. `GET https://github.com/trending` を要求する。期間・言語の指定は付けない（＝今日・全言語、R-01-1）。ヘッダは `User-Agent: github-trending-viewer`、`Accept: text/html`。10 秒で打ち切る（R-01-5）。本文は先頭の 5 MB まで読み、超えた分は読まない。つながらない・打ち切った → E-UPSTREAM-UNREACHABLE
 3. 応答のステータスが 200〜299 以外 → E-UPSTREAM-STATUS（details.status にそのステータス）
 4. HTML を読み取る（cheerio。AI 既定）。`article.Box-row` を上から順に 1 件ずつ（R-01-2）:
    - owner / name: `h2 a` の `href`（`/{owner}/{name}`）を `/` で分ける。読めない件、制約に合わない件、すでに読んだ件と重なる件は飛ばす

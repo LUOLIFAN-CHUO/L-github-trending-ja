@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { readLimited } from "./body.ts";
 import { ApiError } from "./errors.ts";
 import type { Repo } from "./store.ts";
 
@@ -61,6 +62,8 @@ export function parseTrending(html: string): Repo[] {
 export const TRENDING_URL = "https://github.com/trending";
 export const USER_AGENT = "github-trending-viewer";
 const TIMEOUT_MS = 10_000;
+/** ページの大きさの上限（05 API-04 Process 2）。超えた分は読まない */
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 /**
  * 今日・全言語のトレンドを取りに行き、件を返す（05 API-04 Process 2〜5）。
@@ -80,7 +83,7 @@ export async function fetchTrending(
       headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
       signal: controller.signal,
     });
-    body = await res.text();
+    body = await readLimited(res, MAX_BODY_BYTES);
   } catch (err) {
     log(
       `[github] ${TRENDING_URL} E-UPSTREAM-UNREACHABLE ${(err as Error).message}`,
