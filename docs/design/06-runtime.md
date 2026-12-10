@@ -37,7 +37,7 @@ flowchart LR
 | `/` | `src/client/index.html` |
 | `/app.js` | `dist/client/app.js` |
 | `/styles/tokens.css`、`/styles/app.css` | `src/client/styles/` の同名ファイル |
-| `/fonts/style.css`、`/fonts/files/*` | `node_modules/lxgw-wenkai-screen-webfont/` の同名ファイル |
+| `/fonts/style.css`、`/fonts/lxgwwenkai*.css`（style.css が読み込む 4 つ）、`/fonts/files/*.woff2` | `node_modules/lxgw-wenkai-screen-webfont/` の同名ファイル |
 
 上の表に無いパスは 404 を返す（`/api/` 以下で一覧に無いものも同じ。本文は 05 の共通エラー形式で `E-NOT-FOUND`）。
 

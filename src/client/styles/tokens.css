@@ -1,0 +1,56 @@
+/* src/client/styles/tokens.css — docs/design/mocks/screens.html の :root を写したもの（03「実装への転記」）。値を変えるときはモックと 03 を先に直す */
+/* ===== Design tokens（画面設計書 §3 の正） =====
+     方向: Apple 風・浅色。ぼかした色面の壁紙 + すりガラスのカード + 細いハイライトの縁。書体は霞鹜文楷。
+     色相は 靛蓝（地）と 琥珀（星标）の 2 つ。純白・純黒は使わない。 */
+:root {
+  --color-bg: #e9e8ee;
+  --color-text: #1d1d22;
+  --color-text-secondary: rgba(29, 29, 34, 0.78);
+  --color-text-tertiary: rgba(29, 29, 34, 0.56);
+  --color-accent: #b86f0c;
+  --color-accent-ink: #fbf7ef;
+  --glass-fill: rgba(248, 247, 244, 0.84);
+  --glass-fill-strong: rgba(248, 247, 244, 0.9);
+  --glass-stroke: rgba(29, 29, 34, 0.08);
+  --glass-highlight: rgba(250, 249, 246, 0.9);
+  --glass-blur: 64px;
+  --hairline: rgba(29, 29, 34, 0.09);
+  --chip-fill: rgba(29, 29, 34, 0.06);
+  --shadow-card:
+    0 40px 100px rgba(40, 42, 70, 0.18), 0 8px 24px rgba(40, 42, 70, 0.1);
+  /* 壁紙の色面 */
+  --blob-indigo: #8f95e8;
+  --blob-indigo-deep: #b7bbf2;
+  --blob-amber: #f6c36f;
+  --blob-amber-soft: #f2a65a;
+  --wallpaper-dim: rgba(233, 232, 238, 0.45);
+  /* 書体 */
+  --font-sans:
+    "LXGW WenKai Screen", "Microsoft YaHei UI", "Microsoft YaHei", serif;
+  --font-display:
+    "LXGW WenKai Screen", "Microsoft YaHei UI", "Microsoft YaHei", serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 19px;
+  --text-xl: 34px;
+  --text-display: 60px;
+  --leading-body: 1.7;
+  /* 余白 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  /* 形: カードとパネルは 28px、小物はカプセル */
+  --radius-card: 28px;
+  --radius-pill: 999px;
+  --card-max-width: 880px;
+  --card-max-height: 640px;
+  /* 動き */
+  --motion-slide: 320ms;
+  --motion-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --motion-wallpaper: 1200ms;
+}

@@ -1,0 +1,218 @@
+<!doctype html>
+<!-- src/client/index.html — docs/design/mocks/screens.html の body のマークアップを写したもの（03「実装への転記」）。data-id と要素の順序を保つ。確認用メニューは写さない -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub 今日热榜</title>
+    <link rel="stylesheet" href="/fonts/style.css" />
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="wallpaper" data-id="S-01.E-19" aria-hidden="true">
+      <div class="blobs">
+        <div class="blob blob-1" id="blob-1"></div>
+        <div class="blob blob-2" id="blob-2"></div>
+        <div class="blob blob-3" id="blob-3"></div>
+        <div class="blob blob-4" id="blob-4"></div>
+      </div>
+      <div class="wallpaper-dim"></div>
+      <div class="wallpaper-grain"></div>
+    </div>
+
+    <div class="app" data-id="S-01">
+      <header class="topbar" data-id="S-01.E-01">
+        <div class="brand">
+          <span class="brand-title">GitHub 今日热榜</span>
+          <span class="brand-meta" data-id="S-01.E-02" data-f="F-09"
+            >全部语言 · 更新于 <span id="fetched-at">--:--</span></span
+          >
+          <button
+            type="button"
+            class="refresh-btn"
+            data-id="S-01.E-21"
+            data-f="F-08"
+            id="refresh"
+          >
+            <span class="refresh-icon" aria-hidden="true">↻</span
+            ><span id="refresh-label">更新</span
+            ><span class="kbd" id="refresh-kbd">R</span>
+          </button>
+        </div>
+        <div
+          class="position"
+          data-id="S-01.E-03"
+          data-f="F-02"
+          id="position-wrap"
+        >
+          <span id="position" aria-live="polite"
+            >第 <strong>1</strong> / 12 个</span
+          >
+          <span
+            class="progress"
+            data-id="S-01.E-04"
+            data-f="F-02"
+            aria-hidden="true"
+            ><span class="progress-fill" id="progress-fill"></span
+          ></span>
+        </div>
+      </header>
+
+      <main class="stage">
+        <!-- 正常: リポジトリのカード -->
+        <article
+          class="repo-card glass"
+          id="repo-card"
+          data-id="S-01.E-05"
+          data-f="F-02"
+          hidden
+        >
+          <div class="repo-head">
+            <div
+              class="repo-owner"
+              data-id="S-01.E-06"
+              data-f="F-02"
+              id="repo-owner"
+            >
+              magnitudedev /
+            </div>
+            <h1
+              class="repo-name"
+              data-id="S-01.E-07"
+              data-f="F-02"
+              id="repo-name"
+            >
+              magnitude
+            </h1>
+          </div>
+          <div class="today-stars" data-id="S-01.E-08" data-f="F-02">
+            <div class="today-stars-value" id="today-stars">+1,598</div>
+            <div class="today-stars-label">今日新增星标</div>
+          </div>
+          <p
+            class="repo-desc"
+            data-id="S-01.E-09"
+            data-f="F-02"
+            id="repo-desc"
+          ></p>
+          <div class="repo-meta">
+            <span class="chip" data-id="S-01.E-10" data-f="F-02" id="chip-lang"
+              ><span class="chip-dot"></span
+              ><span class="chip-value" id="repo-lang">Rust</span></span
+            >
+            <span class="chip" data-id="S-01.E-11" data-f="F-02"
+              >★ 总星标
+              <span class="chip-value" id="repo-stars">14,808</span></span
+            >
+            <span
+              class="chip chip-translate"
+              data-id="S-01.E-20"
+              data-f="F-07"
+              id="translate-tag"
+              >中文翻译 · 按 <span class="kbd">T</span> 看原文</span
+            >
+          </div>
+          <section class="readme" data-id="S-01.E-12" data-f="F-05">
+            <div class="readme-label">项目说明（README）开头</div>
+            <div class="readme-body" id="readme-body"></div>
+          </section>
+        </article>
+
+        <!-- 読込中 -->
+        <section
+          class="status-card glass"
+          id="state-loading"
+          data-id="S-01.E-13"
+          data-f="F-06"
+          hidden
+        >
+          <div class="spinner" aria-hidden="true"></div>
+          <p class="status-title">正在获取今天的热榜…</p>
+        </section>
+
+        <!-- 失敗 -->
+        <section
+          class="status-card glass"
+          id="state-error"
+          data-id="S-01.E-14"
+          data-f="F-06"
+          hidden
+          role="alert"
+        >
+          <div class="status-mark" aria-hidden="true">!</div>
+          <p class="status-title">没能获取今天的热榜</p>
+          <p
+            class="status-detail"
+            data-id="S-01.E-15"
+            data-f="F-06"
+            id="error-reason"
+          >
+            连不上 GitHub（网络不通或超时）
+          </p>
+          <button
+            type="button"
+            class="btn-primary"
+            data-id="S-01.E-16"
+            data-f="F-06"
+            id="retry"
+          >
+            重试 <span class="kbd">回车</span>
+          </button>
+        </section>
+
+        <!-- まだ一度も取得していない -->
+        <section
+          class="status-card glass"
+          id="state-empty"
+          data-id="S-01.E-22"
+          data-f="F-09"
+          hidden
+        >
+          <div class="status-mark" aria-hidden="true">↻</div>
+          <p class="status-title">还没有获取过热榜</p>
+          <p class="status-detail">
+            按回车或 R 获取今天的热榜。获取后会保存下来，关掉再打开也能看。
+          </p>
+          <button
+            type="button"
+            class="btn-primary"
+            data-id="S-01.E-23"
+            data-f="F-08"
+            id="fetch-first"
+          >
+            获取 <span class="kbd">回车</span>
+          </button>
+        </section>
+      </main>
+
+      <div class="keyhints-wrap">
+        <footer
+          class="keyhints glass"
+          data-id="S-01.E-17"
+          data-f="F-03"
+          id="keyhints"
+        >
+          <span class="keyhint"><span class="kbd">←</span> 上一个</span>
+          <span class="keyhint"><span class="kbd">→</span> 下一个</span>
+          <span class="keyhint" data-f="F-04"
+            ><span class="kbd">回车</span> 在 GitHub 打开</span
+          >
+          <span class="keyhint" data-f="F-07"
+            ><span class="kbd">T</span> 原文 / 译文</span
+          >
+        </footer>
+      </div>
+    </div>
+
+    <div
+      class="toast glass"
+      data-id="S-01.E-18"
+      data-f="F-03"
+      id="toast"
+      role="status"
+      aria-live="polite"
+    ></div>
+  </body>
+</html>

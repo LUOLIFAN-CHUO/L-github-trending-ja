@@ -1,6 +1,9 @@
 import { serve } from "@hono/node-server";
 import type { ServerType } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { ApiError, errorResponse } from "./errors.ts";
 import { repoKey, type Snapshot, type Store } from "./store.ts";
 import { fetchTrending } from "./trending.ts";
@@ -12,7 +15,23 @@ export type AppDeps = {
   log: (line: string) => void;
   /** API-04 の成功の後に呼ぶ（JOB-01 を始める。05 API-04 Process 7） */
   onRefreshed?: (snapshot: Snapshot) => void;
+  /** 配信するファイルの置き場所（06 §3）。テストで束ねた JS の場所を差し替える */
+  staticRoots?: Partial<StaticRoots>;
 };
+
+type StaticRoots = { client: string; dist: string; fonts: string };
+
+const DEFAULT_ROOTS: StaticRoots = {
+  client: fileURLToPath(new URL("../client/", import.meta.url)),
+  dist: fileURLToPath(new URL("../../dist/client/", import.meta.url)),
+  fonts: fileURLToPath(
+    new URL("../../node_modules/lxgw-wenkai-screen-webfont/", import.meta.url),
+  ),
+};
+
+// 書体は style.css と、それが読む 4 つの CSS と、files/ の woff2 だけを出す
+const FONT_PATH =
+  /^\/fonts\/(style\.css|lxgwwenkai[a-z]*\.css|files\/[A-Za-z0-9._-]+\.woff2)$/;
 
 function listBody(s: Snapshot) {
   return { fetchedAt: s.fetchedAt, repos: s.repos };
@@ -69,6 +88,23 @@ export function createApp(deps: AppDeps): Hono {
       inflight = null;
     });
     return c.json(listBody(await inflight));
+  });
+
+  // 配信するパス（06 §3）。表に無いものは notFound へ
+  const roots = { ...DEFAULT_ROOTS, ...deps.staticRoots };
+  app.get("/", serveStatic({ path: join(roots.client, "index.html") }));
+  app.get("/app.js", serveStatic({ path: join(roots.dist, "app.js") }));
+  app.get("/styles/:file{(tokens|app)\\.css}", (c, next) =>
+    serveStatic({ path: join(roots.client, "styles", c.req.param("file")) })(
+      c,
+      next,
+    ),
+  );
+  app.get("/fonts/*", (c, next) => {
+    if (!FONT_PATH.test(c.req.path)) return next();
+    return serveStatic({
+      path: join(roots.fonts, c.req.path.slice("/fonts/".length)),
+    })(c, next);
   });
 
   app.notFound((c) =>
