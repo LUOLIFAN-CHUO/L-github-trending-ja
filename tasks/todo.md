@@ -88,7 +88,7 @@ node --input-type=module -e 'import { createClaudeClient } from "./src/server/tr
 
 ### T8　Cloudflare の静的プレビューを検証する
 
-- [ ] Workers Static Assets として HTML とカタログを同じ版で届けられるようにする。静的パス、404、CSP とキャッシュ再検証を固定の配信物で確認する。
+- [x] Workers Static Assets として HTML とカタログを同じ版で届けられるようにする。静的パス、404、CSP とキャッシュ再検証を固定の配信物で確認する。
 - 依存　T7。
 - 対応　F-10・F-14・F-15、S-02、API-05、T-04、ENV-02、N-10、TC-70・TC-78・TC-81・TC-83。
 - 検証　npm test -- tests/public/delivery.test.ts。提供元とレジストリの公式情報で Wrangler の版とコマンドを確認し、実装時に固定する。承認後の最初の Cloudflare 接続はプレビュー環境で実施し、配信版 ID とレスポンスを記録する。

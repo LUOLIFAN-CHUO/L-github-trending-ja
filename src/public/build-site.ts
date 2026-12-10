@@ -61,6 +61,7 @@ export async function buildSite(
       copyFile(join(source, "index.html"), join(site, "index.html")),
       copyFile(join(source, "assets/site.css"), join(site, "assets/site.css")),
       writeFile(join(site, "data/catalog.json"), catalog),
+      copyFile(join(source, "assets/_headers"), join(site, "_headers")),
       copyFonts(site),
       build({
         entryPoints: [join(source, "main.ts")],

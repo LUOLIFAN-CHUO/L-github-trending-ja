@@ -12,6 +12,7 @@ it("builds an allowlisted static release with a validated catalog, assets and lo
     const bytes = await readFile("tests/fixtures/public-catalog.json");
     await buildSite(bytes, output);
     expect((await readdir(output)).sort()).toEqual([
+      "_headers",
       "assets",
       "data",
       "fonts",
