@@ -1,5 +1,5 @@
 import { ApiError } from "./errors.ts";
-import { repoKey, type Repo } from "./store.ts";
+import type { Repo } from "./store.ts";
 
 export type JobResult = { done: number; failed: number; stopped: boolean };
 
@@ -19,7 +19,8 @@ const codeOf = (err: unknown) =>
 
 /**
  * JOB-01 裏の取得（05 §4、R-09-3）。掲載順に同時 3 件まで「README → 訳」。
- * 失敗した件は飛ばし、上限に当たったら残りの README は取らずに訳だけ行う。
+ * README に失敗した件は訳さずに飛ばし、上限に当たったら残りの README は取らずに訳だけ行う。
+ * 失敗のログは API-02・API-03 の側が 1 行出すので、ここでは開始と終了だけを出す（06 §6）。
  * stop() の後は新しい要求を出さない
  */
 export function startJob(repos: Repo[], ops: JobOps): { stop(): void } {
@@ -30,36 +31,38 @@ export function startJob(repos: Repo[], ops: JobOps): { stop(): void } {
   let failed = 0;
   ops.log(`[job] JOB-01 start: ${repos.length} repos`);
 
-  async function one(repo: Repo): Promise<void> {
-    const key = repoKey(repo);
-    let ok = true;
+  /** 1 件を済ませたら true、失敗したら false、止められたら null */
+  async function one(repo: Repo): Promise<boolean | null> {
     if (!rateLimited) {
       try {
         await ops.readme(repo);
       } catch (err) {
         const code = codeOf(err);
-        // README が無いのは失敗ではない（無いことを保存済み）
-        if (code !== "E-README-NOT-FOUND") {
-          ok = false;
-          if (code === "E-GITHUB-RATE-LIMITED") rateLimited = true;
-          ops.log(`[job] ${key} ${code}`);
+        if (code === "E-GITHUB-RATE-LIMITED") {
+          // この件から後は README を取らずに訳だけ（05 §4）
+          rateLimited = true;
+          if (stopped) return null;
+          await ops.translation(repo).catch(() => undefined);
+          return false;
         }
+        // README が無いのは失敗ではない（無いことを保存済み）。それ以外の失敗は訳さずに飛ばす
+        if (code !== "E-README-NOT-FOUND") return false;
       }
     }
-    if (stopped) return;
+    if (stopped) return null;
     try {
       await ops.translation(repo);
-    } catch (err) {
-      ok = false;
-      ops.log(`[job] ${key} ${codeOf(err)}`);
+      return true;
+    } catch {
+      return false;
     }
-    if (ok) done++;
-    else failed++;
   }
 
   async function worker(): Promise<void> {
     while (!stopped && next < repos.length) {
-      await one(repos[next++]);
+      const result = await one(repos[next++]);
+      if (result === true) done++;
+      else if (result === false) failed++;
     }
   }
 

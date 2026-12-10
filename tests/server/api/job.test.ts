@@ -72,7 +72,7 @@ async function withJob(trending: () => string, dir?: string) {
 }
 
 describe("JOB-01 裏の取得", () => {
-  it("TC-28: 全件の README と訳を同時 3 件までで取り、失敗した件は飛ばす", async () => {
+  it("TC-28: 全件の README と訳を同時 3 件までで取り、README に失敗した件は訳さずに飛ばす", async () => {
     const dir = await tempDataDir();
     const { app, github, claude, finished, nextFinish, logs } = await withJob(
       () => fixture("trending.html"),
@@ -85,16 +85,19 @@ describe("JOB-01 裏の取得", () => {
     const saved = await loadSnapshot(dir, () => {});
     expect(Object.keys(saved!.readmes)).toHaveLength(11);
     expect(saved!.readmes["unslothai/unsloth"]).toBeUndefined();
-    expect(Object.keys(saved!.translations)).toHaveLength(12);
-    expect(saved!.translations["unslothai/unsloth"]).toMatchObject({
-      paragraphs: [],
-      translated: true,
-    });
+    // README に失敗した件は説明だけで訳さない（README が取れてから訳し直すと 2 回分かかるため）
+    expect(Object.keys(saved!.translations)).toHaveLength(11);
+    expect(saved!.translations["unslothai/unsloth"]).toBeUndefined();
     expect(github.readmeCalls()).toHaveLength(12);
     expect(github.maxActive()).toBeLessThanOrEqual(3);
     expect(github.maxActive()).toBe(3);
-    expect(claude.calls).toHaveLength(12);
+    expect(claude.calls).toHaveLength(11);
     expect(finished).toEqual([{ done: 11, failed: 1, stopped: false }]);
+    // 失敗の 1 行は API-02 の [github] の行だけ。JOB-01 は開始と終了だけを出す（06 §6）
+    expect(logs.filter((l) => l.startsWith("[job]"))).toEqual([
+      "[job] JOB-01 start: 12 repos",
+      "[job] JOB-01 finished: 11 done, 1 failed",
+    ]);
     expect(
       logs.some(
         (l) => l.includes("unslothai/unsloth") && l.includes("E-README-FAILED"),
@@ -146,7 +149,10 @@ describe("JOB-01 裏の取得", () => {
     const saved = await loadSnapshot(dir, () => {});
     const keys = saved!.repos.map((r) => `${r.owner}/${r.name}`);
     expect(keys).toHaveLength(12);
-    expect(Object.keys(saved!.translations).sort()).toEqual([...keys].sort());
+    // README に失敗し続けている 1 件は訳さない（TC-28）
+    expect(Object.keys(saved!.translations).sort()).toEqual(
+      keys.filter((k) => k !== "unslothai/unsloth").sort(),
+    );
     expect(Object.keys(saved!.readmes).every((k) => keys.includes(k))).toBe(
       true,
     );
