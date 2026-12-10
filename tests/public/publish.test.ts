@@ -97,6 +97,32 @@ describe("JOB-02 candidate generation", () => {
     );
   });
 
+  it("does not reuse an older translation revision or changed original text", async () => {
+    const outdated = fixture();
+    outdated.editions[0].repos[0].translationRevision = 2;
+    const newRevision = deps();
+    await expect(prepareCatalog(outdated, newRevision)).resolves.toMatchObject({
+      status: "ready",
+    });
+    expect(newRevision.translate).toHaveBeenCalledExactlyOnceWith(
+      { description: readyRepo.description, paragraphs: readme },
+      ["zh-CN", "ja", "en"],
+    );
+
+    const updated = deps();
+    const changed = "Now includes the web app.";
+    updated.readmes.mockResolvedValue([
+      { status: "available", paragraphs: [changed] },
+    ]);
+    await expect(prepareCatalog(fixture(), updated)).resolves.toMatchObject({
+      status: "ready",
+    });
+    expect(updated.translate).toHaveBeenCalledExactlyOnceWith(
+      { description: readyRepo.description, paragraphs: [changed] },
+      ["zh-CN", "ja", "en"],
+    );
+  });
+
   it("skips same-day generation before any external call", async () => {
     const runtime = deps("2026-12-10T08:00:00Z");
     expect(await prepareCatalog(fixture(), runtime)).toEqual({

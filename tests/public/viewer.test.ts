@@ -148,3 +148,17 @@ describe("S-02 display languages", () => {
     expect(element("original").hidden).toBe(true);
   });
 });
+
+describe("S-02 delayed edition notice", () => {
+  it.each([
+    ["2026-12-11T00:59:59Z", true],
+    ["2026-12-11T01:00:00Z", false],
+  ] as const)("applies the 10:00 JST boundary at %s", async (time, hidden) => {
+    await mountViewer(
+      async () => new Response(data),
+      () => new Date(time),
+    );
+    expect(element("notice").hidden).toBe(hidden);
+    expect(element("repo-name").textContent).toBe("localsend");
+  });
+});

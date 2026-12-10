@@ -638,6 +638,10 @@ body {
   .repo-card.ghost {
     display: none;
   }
+  .blob,
+  .progress-fill {
+    transition: none;
+  }
 }
 
 /* 公開版の操作を、自用版のヘッダー・カード・キー案内に収める。 */

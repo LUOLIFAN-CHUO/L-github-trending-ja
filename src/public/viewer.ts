@@ -5,6 +5,11 @@ import { messages } from "./messages.ts";
 import { readCatalog } from "./read-catalog.ts";
 
 type Status = "loading" | "empty" | "error";
+const japanHour = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Tokyo",
+  hour: "numeric",
+  hourCycle: "h23",
+});
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -274,7 +279,10 @@ export async function mountViewer(
     for (const id of ["card", "dates", "date-label", "position", "pager"]) {
       element(id).hidden = false;
     }
-    notice.hidden = editions[0].date >= japanDate(now());
+    const viewedAt = now();
+    notice.hidden =
+      editions[0].date >= japanDate(viewedAt) ||
+      Number(japanHour.format(viewedAt)) < 10;
     renderDates();
     renderCard();
   }

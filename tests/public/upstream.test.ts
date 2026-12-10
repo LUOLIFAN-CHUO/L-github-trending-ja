@@ -75,6 +75,27 @@ describe("JOB-02 reads GitHub", () => {
     ).toBe("Bearer example-read-token");
   });
 
+  it("returns an unavailable excerpt after the GitHub timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const result = fetchPublicReadmes(repos.slice(0, 1), {
+        now,
+        fetchFn: async (_url, options) =>
+          new Promise((_resolve, reject) => {
+            options?.signal?.addEventListener("abort", () =>
+              reject(options.signal!.reason),
+            );
+          }),
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(result).resolves.toEqual([
+        { status: "unavailable", paragraphs: [] },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts no new README requests after GitHub throttles the job", async () => {
     const fetchFn = vi
       .fn<typeof fetch>()
