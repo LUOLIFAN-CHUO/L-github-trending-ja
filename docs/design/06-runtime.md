@@ -55,7 +55,7 @@ flowchart LR
 |------|------|
 | 配布形態 | このリポジトリそのもの（公開・パッケージ化はしない） |
 | インストール手順 | WSL2 のシェルで `cd` してリポジトリに入り、`npm ci`（初回の土台作成時だけ `npm install`） |
-| 起動 | `npm start` — esbuild で画面を束ねてから（`npm run build`）、`node src/server/main.ts` を動かす。起動すると `http://localhost:{PORT}` をターミナルに 1 行出す。Windows のブラウザでそれを開く。Windows のデスクトップの `GitHub 今日热榜.bat`（リポジトリの `scripts/github-trending.bat` の写し）をダブルクリックしても起動できる: 窓を 1 つ開き、`scripts/windows-start.sh` が動いていればブラウザを開くだけ、動いていなければ鍵を読んで `npm start` し、つながるようになったら既定のブラウザで開く |
+| 起動 | `npm start` — esbuild で画面を束ねてから（`npm run build`）、`node src/server/main.ts` を動かす。起動すると `http://localhost:{PORT}` をターミナルに 1 行出す。Windows のブラウザでそれを開く。Windows のデスクトップの `GitHub 今日热榜.bat`（リポジトリの `scripts/github-trending.bat` の写し）をダブルクリックしても起動できる: 窓を 1 つ開き、`scripts/windows-start.sh` が動いていれば（API-01 が一覧か E-NO-DATA を返せば）ブラウザを開くだけ、ポートを別のプログラムが使っていれば知らせて止まる、どちらでもなければ鍵を読んで（ファイルの権限が 600 でなければ知らせる）`npm start` し、つながるようになったら既定のブラウザで開く。`PORT` が数字でなければ知らせて止まる |
 | 停止 | ターミナルで Ctrl+C。ダブルクリックで起動したときはその窓を閉じる |
 | 更新の仕組み | `git pull` → `npm ci` → `npm start`。自動の更新確認は持たない |
 | 版の表示 | 起動時の 1 行目に `package.json` の version を出す（例 `github-trending-viewer 0.1.0 — http://localhost:8787`） |
