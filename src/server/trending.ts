@@ -65,6 +65,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024;
 export async function fetchTrending(
   fetchFn: typeof fetch,
   log: (line: string) => void,
+  rejectOversize = false,
 ): Promise<Repo[]> {
   const controller = new AbortController();
   // setTimeout で止める（テストの偽のタイマーで進められるように）
@@ -76,7 +77,7 @@ export async function fetchTrending(
       headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
       signal: controller.signal,
     });
-    body = await readLimited(res, MAX_BODY_BYTES);
+    body = await readLimited(res, MAX_BODY_BYTES, rejectOversize);
   } catch (err) {
     log(
       `[github] ${TRENDING_URL} E-UPSTREAM-UNREACHABLE ${(err as Error).message}`,

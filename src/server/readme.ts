@@ -145,6 +145,7 @@ export async function fetchReadme(
   name: string,
   now: () => Date,
   log: (line: string) => void,
+  options: { readToken?: string; rejectOversize?: boolean } = {},
 ): Promise<ReadmeFetch> {
   const url = `https://api.github.com/repos/${owner}/${name}/readme`;
   const controller = new AbortController();
@@ -156,10 +157,17 @@ export async function fetchReadme(
       headers: {
         Accept: "application/vnd.github.raw+json",
         "User-Agent": USER_AGENT,
+        ...(options.readToken
+          ? { Authorization: `Bearer ${options.readToken}` }
+          : {}),
       },
       signal: controller.signal,
     });
-    body = await readLimited(res, MAX_BODY_BYTES);
+    body = await readLimited(
+      res,
+      MAX_BODY_BYTES,
+      options.rejectOversize && res.ok,
+    );
   } catch (err) {
     log(`[github] ${url} E-README-FAILED ${(err as Error).message}`);
     throw new ApiError(502, "E-README-FAILED", "Could not read the README.");
@@ -170,7 +178,9 @@ export async function fetchReadme(
   if (res.status === 404) return { status: "none" };
   if (
     (res.status === 403 || res.status === 429) &&
-    res.headers.get("x-ratelimit-remaining") === "0"
+    (res.headers.get("x-ratelimit-remaining") === "0" ||
+      (options.rejectOversize &&
+        (res.status === 429 || res.headers.has("retry-after"))))
   ) {
     const minutes = retryAfterMinutes(
       res.headers.get("x-ratelimit-reset"),
