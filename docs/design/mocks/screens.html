@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub 今日热榜</title>
+<!-- 書体: 霞鹜文楷 Screen。モックでは CDN から読む。本番は同じ webfont パッケージをローカルに置いて配信する（外部に取りに行かない） -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont/style.css">
+<style>
+  /* ===== Design tokens（画面設計書 §3 の正） =====
+     方向: Apple 風・浅色。ぼかした色面の壁紙 + すりガラスのカード + 細いハイライトの縁。書体は霞鹜文楷。
+     色相は 靛蓝（地）と 琥珀（星标）の 2 つ。純白・純黒は使わない。 */
+  :root {
+    --color-bg: #e9e8ee;
+    --color-text: #1d1d22;
+    --color-text-secondary: rgba(29, 29, 34, 0.78);
+    --color-text-tertiary: rgba(29, 29, 34, 0.56);
+    --color-accent: #b86f0c;
+    --color-accent-ink: #fbf7ef;
+    --glass-fill: rgba(248, 247, 244, 0.84);
+    --glass-fill-strong: rgba(248, 247, 244, 0.90);
+    --glass-stroke: rgba(29, 29, 34, 0.08);
+    --glass-highlight: rgba(250, 249, 246, 0.9);
+    --glass-blur: 64px;
+    --hairline: rgba(29, 29, 34, 0.09);
+    --chip-fill: rgba(29, 29, 34, 0.06);
+    --shadow-card: 0 40px 100px rgba(40, 42, 70, 0.18), 0 8px 24px rgba(40, 42, 70, 0.10);
+    /* 壁紙の色面 */
+    --blob-indigo: #8f95e8;
+    --blob-indigo-deep: #b7bbf2;
+    --blob-amber: #f6c36f;
+    --blob-amber-soft: #f2a65a;
+    --wallpaper-dim: rgba(233, 232, 238, 0.45);
+    /* 書体 */
+    --font-sans: "LXGW WenKai Screen", "Microsoft YaHei UI", "Microsoft YaHei", serif;
+    --font-display: "LXGW WenKai Screen", "Microsoft YaHei UI", "Microsoft YaHei", serif;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-md: 16px;
+    --text-lg: 19px;
+    --text-xl: 34px;
+    --text-display: 60px;
+    --leading-body: 1.7;
+    /* 余白 */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+    /* 形: カードとパネルは 28px、小物はカプセル */
+    --radius-card: 28px;
+    --radius-pill: 999px;
+    --card-max-width: 880px;
+    --card-max-height: 640px;
+    /* 動き */
+    --motion-slide: 320ms;
+    --motion-ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+    --motion-wallpaper: 1200ms;
+  }
+
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "tnum" 1;
+    overflow: hidden;
+  }
+
+  /* ===== 壁紙（ぼかした色面。件ごとに位置が変わり、ゆっくり漂う） ===== */
+  .wallpaper { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .blobs { position: absolute; inset: -20%; filter: blur(120px) saturate(0.85); opacity: 0.7; }
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    transition:
+      left var(--motion-wallpaper) var(--motion-ease),
+      top var(--motion-wallpaper) var(--motion-ease),
+      width var(--motion-wallpaper) var(--motion-ease),
+      height var(--motion-wallpaper) var(--motion-ease),
+      opacity var(--motion-wallpaper) var(--motion-ease);
+    animation: drift 28s ease-in-out infinite alternate;
+  }
+  .blob:nth-child(2) { animation-duration: 34s; animation-delay: -8s; }
+  .blob:nth-child(3) { animation-duration: 40s; animation-delay: -16s; }
+  .blob:nth-child(4) { animation-duration: 31s; animation-delay: -4s; }
+  .blob-1 { background: var(--blob-indigo); }
+  .blob-2 { background: var(--blob-indigo-deep); }
+  .blob-3 { background: var(--blob-amber); }
+  .blob-4 { background: var(--blob-amber-soft); }
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(4vw, -3vh) scale(1.08); }
+    100% { transform: translate(-3vw, 4vh) scale(0.95); }
+  }
+  .wallpaper-dim { position: absolute; inset: 0; background: var(--wallpaper-dim); }
+  .wallpaper-grain {
+    position: absolute; inset: 0; opacity: 0.05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  /* ===== アプリの枠 ===== */
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  /* ヘッダー */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-7) var(--space-3);
+  }
+  .brand { display: flex; align-items: baseline; gap: var(--space-3); }
+  .brand-title { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; letter-spacing: -0.01em; }
+  .brand-meta { font-size: var(--text-sm); color: var(--color-text-secondary); }
+  /* 更新ボタン（E-21） */
+  .refresh-btn {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    padding: 3px var(--space-2) 3px var(--space-3);
+    border: 1px solid var(--glass-stroke);
+    border-radius: var(--radius-pill);
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    font: 600 var(--text-sm) var(--font-sans);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+  .refresh-btn:hover { color: var(--color-text); }
+  .refresh-btn:focus-visible { outline: 2px solid var(--color-text); outline-offset: 2px; }
+  .refresh-icon { display: inline-block; color: var(--color-accent); }
+  .refresh-btn[aria-busy="true"] { cursor: default; padding-right: var(--space-3); }
+  .refresh-btn[aria-busy="true"] .refresh-icon { animation: spin 0.9s linear infinite; }
+  .position {
+    display: inline-flex; align-items: center; gap: var(--space-3);
+    padding: 6px var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-stroke);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .position strong { color: var(--color-text); font-weight: 600; }
+  .progress { display: block; width: 88px; height: 4px; border-radius: var(--radius-pill); background: var(--hairline); overflow: hidden; }
+  .progress-fill { display: block; height: 100%; width: 0; border-radius: var(--radius-pill); background: var(--color-accent); transition: width var(--motion-slide) var(--motion-ease); }
+
+  /* 中央 */
+  .stage {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    padding: var(--space-4) var(--space-6);
+    min-height: 0;
+  }
+  .stage > * { grid-area: 1 / 1; }
+
+  /* ===== すりガラスの面（カード・状態表示・キー案内・通知で共通） ===== */
+  .glass {
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-card);
+  }
+
+  /* ===== カード ===== */
+  .repo-card {
+    width: 100%;
+    max-width: var(--card-max-width);
+    height: 100%;
+    max-height: var(--card-max-height);
+    border-radius: var(--radius-card);
+    padding: var(--space-7) var(--space-7) var(--space-6);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "head today"
+      "desc desc"
+      "meta meta"
+      "readme readme";
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: var(--space-6);
+    overflow: hidden;
+  }
+  .repo-card.slide-next { animation: slide-next var(--motion-slide) var(--motion-ease); }
+  .repo-card.slide-prev { animation: slide-prev var(--motion-slide) var(--motion-ease); }
+  @keyframes slide-next { from { opacity: 0; transform: translateX(48%) scale(0.94); } to { opacity: 1; transform: none; } }
+  @keyframes slide-prev { from { opacity: 0; transform: translateX(-48%) scale(0.94); } to { opacity: 1; transform: none; } }
+  .repo-card.ghost { pointer-events: none; animation: out-left var(--motion-slide) var(--motion-ease) forwards; }
+  .repo-card.ghost.out-right { animation-name: out-right; }
+  @keyframes out-left { to { opacity: 0; transform: translateX(-48%) scale(0.94); } }
+  @keyframes out-right { to { opacity: 0; transform: translateX(48%) scale(0.94); } }
+  .repo-card.bump-end { animation: bump-end 260ms var(--motion-ease); }
+  .repo-card.bump-start { animation: bump-start 260ms var(--motion-ease); }
+  @keyframes bump-end { 30% { transform: translateX(-12px); } }
+  @keyframes bump-start { 30% { transform: translateX(12px); } }
+
+  .repo-head { grid-area: head; min-width: 0; }
+  .repo-owner { font-size: var(--text-md); color: var(--color-text-secondary); }
+  .repo-name {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  /* 印象に残る要素: 今日新增星标 */
+  .today-stars { grid-area: today; text-align: right; align-self: start; }
+  .today-stars-value {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--color-accent);
+  }
+  .today-stars-label { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--color-text-secondary); }
+
+  .repo-desc {
+    grid-area: desc;
+    margin: var(--space-5) 0 0;
+    font-size: var(--text-lg);
+    line-height: 1.55;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .repo-desc.is-empty { color: var(--color-text-tertiary); }
+
+  .repo-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+  .chip {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    padding: 5px var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--chip-fill);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+  .chip-translate { margin-left: auto; color: var(--color-text-tertiary); background: transparent; padding-right: 0; }
+  .chip-translate .kbd { margin-left: var(--space-1); }
+  .chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-tertiary); }
+  .chip-value { color: var(--color-text); font-weight: 600; }
+
+  .readme {
+    grid-area: readme;
+    margin-top: var(--space-5);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--hairline);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .readme-label { font-size: var(--text-xs); font-weight: 600; color: var(--color-text-tertiary); letter-spacing: 0.02em; }
+  .readme-body {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-sm);
+    line-height: var(--leading-body);
+    color: var(--color-text-secondary);
+    overflow-wrap: anywhere;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    /* 収まらない分は下端で薄くして隠す（スクロールさせない。N-04） */
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+  }
+  .readme-body p { margin: 0; }
+  .readme-body p + p { margin-top: var(--space-2); }
+  .readme-body.is-status { color: var(--color-text-tertiary); }
+  .readme-body.is-loading::after {
+    content: "";
+    display: block;
+    height: 64px;
+    margin-top: var(--space-3);
+    border-radius: 14px;
+    background: linear-gradient(90deg, var(--chip-fill), var(--hairline), var(--chip-fill));
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  /* ===== 読込中・失敗 ===== */
+  .status-card {
+    width: 100%;
+    max-width: 520px;
+    border-radius: var(--radius-card);
+    padding: var(--space-7) var(--space-6);
+    text-align: center;
+  }
+  .status-mark {
+    width: 52px; height: 52px;
+    margin: 0 auto var(--space-5);
+    border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--chip-fill);
+    color: var(--color-accent);
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .spinner {
+    width: 36px; height: 36px;
+    margin: 0 auto var(--space-5);
+    border-radius: 50%;
+    border: 3px solid var(--hairline);
+    border-top-color: var(--color-accent);
+    animation: spin 0.9s linear infinite;
+  }
+  .status-title { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 650; }
+  .status-detail { margin: var(--space-3) 0 0; font-size: var(--text-sm); color: var(--color-text-secondary); line-height: var(--leading-body); }
+  .btn-primary {
+    margin-top: var(--space-5);
+    display: inline-flex; align-items: center; gap: var(--space-3);
+    padding: 10px var(--space-5);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font: 600 var(--text-md) var(--font-sans);
+    cursor: pointer;
+  }
+  .btn-primary:hover { filter: brightness(1.06); }
+  .btn-primary:focus-visible { outline: 2px solid var(--color-text); outline-offset: 3px; }
+  .btn-primary .kbd { background: rgba(0, 0, 0, 0.14); color: var(--color-accent-ink); box-shadow: none; }
+
+  /* ===== 下部のキー案内（カプセル） ===== */
+  .keyhints-wrap { display: flex; justify-content: center; padding: var(--space-3) var(--space-6) var(--space-5); }
+  .keyhints {
+    display: inline-flex;
+    gap: var(--space-5);
+    padding: 8px var(--space-5);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    box-shadow: inset 0 1px 0 var(--glass-highlight);
+  }
+  .keyhint { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .keyhints.is-dim { opacity: 0.45; }
+  .kbd {
+    min-width: 26px;
+    padding: 1px 7px;
+    border-radius: 7px;
+    background: var(--chip-fill);
+    box-shadow: inset 0 -1px 0 var(--hairline);
+    color: var(--color-text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* 端の通知（HUD） */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translate(-50%, 8px) scale(0.98);
+    padding: 10px var(--space-5);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text);
+    background: var(--glass-fill-strong);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease, transform 180ms var(--motion-ease);
+  }
+  .toast.is-visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+  [hidden] { display: none !important; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  /* 狭い窓（1024 未満） */
+  @media (max-width: 1023px) {
+    .topbar { padding-left: var(--space-5); padding-right: var(--space-5); }
+    .repo-card { padding: var(--space-6) var(--space-5) var(--space-5); column-gap: var(--space-4); }
+    .today-stars-value { font-size: 44px; }
+    .repo-name { font-size: 28px; }
+    .keyhints { gap: var(--space-4); }
+  }
+  /* 低い窓（高さ 760 未満） */
+  @media (max-height: 759px) {
+    .topbar { padding-top: var(--space-4); padding-bottom: var(--space-2); }
+    .stage { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+    .repo-card { padding-top: var(--space-6); padding-bottom: var(--space-5); }
+    .repo-desc { margin-top: var(--space-4); }
+    .readme { margin-top: var(--space-4); padding-top: var(--space-4); }
+    .keyhints-wrap { padding-bottom: var(--space-4); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .repo-card.slide-next, .repo-card.slide-prev, .repo-card.bump-end, .repo-card.bump-start, .blob { animation: none; }
+    .repo-card.ghost { display: none; }
+  }
+
+  /* ===== 確認用メニュー（本番には出さない。data-review-aid） ===== */
+  .review-fab {
+    position: fixed; right: 20px; bottom: 20px; z-index: 50;
+    display: flex; flex-direction: column; align-items: flex-start;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 2px dashed #8a8f9c;
+    background: #2b2e36;
+    color: #eceae4;
+    font: 600 14px/1.3 var(--font-sans);
+    cursor: pointer;
+  }
+  .review-fab small { font-weight: 400; font-size: 12px; color: #b9bcc5; }
+  .review-callout {
+    position: fixed; right: 20px; bottom: 82px; z-index: 50;
+    max-width: 280px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px dashed #8a8f9c;
+    background: #2b2e36;
+    color: #dcdad4;
+    font: 13px/1.5 var(--font-sans);
+  }
+  .review-panel {
+    position: fixed; right: 20px; bottom: 84px; z-index: 60;
+    width: 360px; max-height: calc(100vh - 110px); overflow: auto;
+    padding: 16px 18px;
+    border-radius: 12px;
+    border: 2px dashed #8a8f9c;
+    background: #24272f;
+    color: #e6e4de;
+    font: 13px/1.5 var(--font-sans);
+  }
+  .review-panel h2 { margin: 0 0 4px; font-size: 14px; }
+  .review-panel h3 { margin: 14px 0 6px; font-size: 13px; color: #c9cbd2; }
+  .review-panel p { margin: 0; color: #a9acb5; }
+  .review-panel .rv-options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .review-panel button.rv {
+    padding: 4px 10px; border-radius: 6px; border: 1px solid #4a4f5c;
+    background: #2f333d; color: #e6e4de; font: 12px var(--font-sans); cursor: pointer;
+  }
+  .review-panel button.rv[aria-pressed="true"] { background: #e6e4de; color: #24272f; border-color: #e6e4de; }
+  .review-panel table { width: 100%; border-collapse: collapse; }
+  .review-panel td { padding: 4px 4px; border-top: 1px solid #383c47; vertical-align: top; }
+  .review-panel td.rv-check { width: 24px; cursor: pointer; text-align: center; }
+  .review-panel .rv-id { font-family: ui-monospace, Consolas, monospace; color: #c9cbd2; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wallpaper" data-id="S-01.E-19" aria-hidden="true">
+  <div class="blobs">
+    <div class="blob blob-1" id="blob-1"></div>
+    <div class="blob blob-2" id="blob-2"></div>
+    <div class="blob blob-3" id="blob-3"></div>
+    <div class="blob blob-4" id="blob-4"></div>
+  </div>
+  <div class="wallpaper-dim"></div>
+  <div class="wallpaper-grain"></div>
+</div>
+
+<div class="app" data-id="S-01">
+
+  <header class="topbar" data-id="S-01.E-01">
+    <div class="brand">
+      <span class="brand-title">GitHub 今日热榜</span>
+      <span class="brand-meta" data-id="S-01.E-02" data-f="F-09">全部语言 · 更新于 <span id="fetched-at">--:--</span></span>
+      <button type="button" class="refresh-btn" data-id="S-01.E-21" data-f="F-08" id="refresh"><span class="refresh-icon" aria-hidden="true">↻</span><span id="refresh-label">更新</span><span class="kbd" id="refresh-kbd">R</span></button>
+    </div>
+    <div class="position" data-id="S-01.E-03" data-f="F-02" id="position-wrap">
+      <span id="position" aria-live="polite">第 <strong>1</strong> / 12 个</span>
+      <span class="progress" data-id="S-01.E-04" data-f="F-02" aria-hidden="true"><span class="progress-fill" id="progress-fill"></span></span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- 正常: リポジトリのカード -->
+    <article class="repo-card glass" id="repo-card" data-id="S-01.E-05" data-f="F-02" hidden>
+      <div class="repo-head">
+        <div class="repo-owner" data-id="S-01.E-06" data-f="F-02" id="repo-owner">magnitudedev /</div>
+        <h1 class="repo-name" data-id="S-01.E-07" data-f="F-02" id="repo-name">magnitude</h1>
+      </div>
+      <div class="today-stars" data-id="S-01.E-08" data-f="F-02">
+        <div class="today-stars-value" id="today-stars">+1,598</div>
+        <div class="today-stars-label">今日新增星标</div>
+      </div>
+      <p class="repo-desc" data-id="S-01.E-09" data-f="F-02" id="repo-desc"></p>
+      <div class="repo-meta">
+        <span class="chip" data-id="S-01.E-10" data-f="F-02" id="chip-lang"><span class="chip-dot"></span><span class="chip-value" id="repo-lang">Rust</span></span>
+        <span class="chip" data-id="S-01.E-11" data-f="F-02">★ 总星标 <span class="chip-value" id="repo-stars">14,808</span></span>
+        <span class="chip chip-translate" data-id="S-01.E-20" data-f="F-07" id="translate-tag">中文翻译 · 按 <span class="kbd">T</span> 看原文</span>
+      </div>
+      <section class="readme" data-id="S-01.E-12" data-f="F-05">
+        <div class="readme-label">项目说明（README）开头</div>
+        <div class="readme-body" id="readme-body"></div>
+      </section>
+    </article>
+
+    <!-- 読込中 -->
+    <section class="status-card glass" id="state-loading" data-id="S-01.E-13" data-f="F-06" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="status-title">正在获取今天的热榜…</p>
+    </section>
+
+    <!-- 失敗 -->
+    <section class="status-card glass" id="state-error" data-id="S-01.E-14" data-f="F-06" hidden role="alert">
+      <div class="status-mark" aria-hidden="true">!</div>
+      <p class="status-title">没能获取今天的热榜</p>
+      <p class="status-detail" data-id="S-01.E-15" data-f="F-06" id="error-reason">连不上 GitHub（网络不通或超时）</p>
+      <button type="button" class="btn-primary" data-id="S-01.E-16" data-f="F-06" id="retry">重试 <span class="kbd">回车</span></button>
+    </section>
+
+    <!-- まだ一度も取得していない -->
+    <section class="status-card glass" id="state-empty" data-id="S-01.E-22" data-f="F-09" hidden>
+      <div class="status-mark" aria-hidden="true">↻</div>
+      <p class="status-title">还没有获取过热榜</p>
+      <p class="status-detail">按回车或 R 获取今天的热榜。获取后会保存下来，关掉再打开也能看。</p>
+      <button type="button" class="btn-primary" data-id="S-01.E-23" data-f="F-08" id="fetch-first">获取 <span class="kbd">回车</span></button>
+    </section>
+  </main>
+
+  <div class="keyhints-wrap">
+    <footer class="keyhints glass" data-id="S-01.E-17" data-f="F-03" id="keyhints">
+      <span class="keyhint"><span class="kbd">←</span> 上一个</span>
+      <span class="keyhint"><span class="kbd">→</span> 下一个</span>
+      <span class="keyhint" data-f="F-04"><span class="kbd">回车</span> 在 GitHub 打开</span>
+      <span class="keyhint" data-f="F-07"><span class="kbd">T</span> 原文 / 译文</span>
+    </footer>
+  </div>
+</div>
+
+<div class="toast glass" data-id="S-01.E-18" data-f="F-03" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ===== 確認用メニュー（本番には出さない） ===== -->
+<div class="review-callout" data-review-aid id="rv-callout">点这里可以切换画面状态、项目说明和翻译的状态、「更新」的结果，并查看功能一览（确认用，正式版不会显示）</div>
+<button type="button" class="review-fab" data-review-aid id="rv-fab" aria-expanded="false">确认用菜单<small>切换画面状态・查看功能一览</small></button>
+<aside class="review-panel" data-review-aid id="rv-panel" hidden>
+  <h2>确认用菜单 — 正式版不会显示</h2>
+  <p>只有一种使用者（你自己），所以没有「切换使用者」。<kbd>?</kbd> / <kbd>Esc</kbd> 也能开关。</p>
+
+
+  <h3>画面状态</h3>
+  <div class="rv-options" id="rv-screen">
+    <button type="button" class="rv" data-screen="ok">正常</button>
+    <button type="button" class="rv" data-screen="empty">还没获取过</button>
+    <button type="button" class="rv" data-screen="loading">获取中（还没有数据）</button>
+    <button type="button" class="rv" data-screen="err-network">失败：连不上</button>
+    <button type="button" class="rv" data-screen="err-parse">失败：页面结构变了</button>
+    <button type="button" class="rv" data-screen="err-upstream">失败：GitHub 报错</button>
+    <button type="button" class="rv" data-screen="err-local">失败：本地服务没开</button>
+  </div>
+
+  <h3>下次按「更新」的结果（约 1.5 秒后出结果）</h3>
+  <div class="rv-options" id="rv-next">
+    <button type="button" class="rv" data-next="ok">成功</button>
+    <button type="button" class="rv" data-next="err-network">失败：连不上</button>
+    <button type="button" class="rv" data-next="err-parse">失败：页面结构变了</button>
+    <button type="button" class="rv" data-next="err-upstream">失败：GitHub 报错</button>
+    <button type="button" class="rv" data-next="err-local">失败：本地服务没开</button>
+  </div>
+  <h3>保存的数据是哪天取的</h3>
+  <div class="rv-options" id="rv-date">
+    <button type="button" class="rv" data-date="old">两天前</button>
+    <button type="button" class="rv" data-date="today">今天</button>
+  </div>
+  <h3>当前这张卡片的项目说明状态</h3>
+  <div class="rv-options" id="rv-readme">
+    <button type="button" class="rv" data-readme="auto">按模拟（先读取再显示）</button>
+    <button type="button" class="rv" data-readme="loading">读取中</button>
+    <button type="button" class="rv" data-readme="none">没有 README</button>
+    <button type="button" class="rv" data-readme="limit">达到次数上限</button>
+    <button type="button" class="rv" data-readme="error">读取失败</button>
+  </div>
+
+  <h3>当前这张卡片的翻译状态</h3>
+  <div class="rv-options" id="rv-trans">
+    <button type="button" class="rv" data-trans="auto">按模拟（先翻译再显示）</button>
+    <button type="button" class="rv" data-trans="loading">翻译中</button>
+    <button type="button" class="rv" data-trans="error">翻译失败</button>
+  </div>
+
+  <h3>跳到某一张</h3>
+  <div class="rv-options">
+    <button type="button" class="rv" data-jump="first">第 1 张</button>
+    <button type="button" class="rv" data-jump="nodesc">没有简介的</button>
+    <button type="button" class="rv" data-jump="nolang">没有语言的</button>
+    <button type="button" class="rv" data-jump="last">最后 1 张</button>
+  </div>
+
+  <h3>功能一览（点 ⬜ 打勾）</h3>
+  <table id="rv-features"></table>
+</aside>
+
+<script>
+(() => {
+  // ===== ダミーデータ（2026-12-10 の実際のトレンド 12 件。README は R-05-1 で取り出した冒頭） =====
+  const REPOS = [{"owner": "magnitudedev", "name": "magnitude", "description": "Open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. Works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU.", "language": "Rust", "stars": 14808, "starsToday": 1598, "readme": "Magnitude\n\nRun powerful open models on the hardware you already own\n\nMagnitude is an open source inference engine that spreads models across your GPU, RAM, and SSD so they run on everyday Macs and PCs. It works on Apple Silicon, NVIDIA, AMD, Intel, or just a CPU. One click connects it to the agent you already use (Pi, OpenCode, Hermes, Codex, and more).\n\n⭐ Help us reach more developers and grow th…", "descZh": "开源推理引擎，把模型分摊到 GPU、内存和 SSD 上，让普通的 Mac 和 PC 也能跑起来。支持 Apple Silicon、NVIDIA、AMD、Intel，只有 CPU 也行。", "readmeZh": "Magnitude\n\n在你现有的硬件上运行强大的开源模型\n\nMagnitude 是一个开源推理引擎，把模型分摊到 GPU、内存和 SSD 上，让普通的 Mac 和 PC 也能运行。支持 Apple Silicon、NVIDIA、AMD、Intel，只有 CPU 也可以。一键接入你正在用的智能体（Pi、OpenCode、Hermes、Codex 等）。\n\n⭐ 帮我们让更多开发者看到并成长…"}, {"owner": "BitterSecurity", "name": "Decepticon", "description": "Autonomous Hacking Agent for Red Team", "language": "Python", "stars": 9952, "starsToday": 601, "readme": "Decepticon — Autonomous Red Team Agent\n\nProject status: We’re porting all of Decepticon to Rust. We’re also building a desktop app for Windows, Linux, and macOS.\n\n\"Another AI hacker? Let us guess — it runs nmap and writes a report.\"\n\nOpen-source CLI demo\n\nThe desktop app is taking longer than I thought. In the meantime, I figured I’d release the web app we used to charge for as a free, self-hosted…", "descZh": "面向红队的自主渗透测试智能体", "readmeZh": "Decepticon —— 自主红队智能体\n\n项目状态：我们正在把 Decepticon 整体移植到 Rust，同时在做 Windows、Linux 和 macOS 的桌面应用。\n\n「又一个 AI 黑客？让我猜猜——跑一下 nmap 然后写份报告。」\n\n开源命令行演示\n\n桌面应用比预想的要慢。在此期间，我决定把之前收费的网页版作为免费、可自行部署的版本放出来…"}, {"owner": "unslothai", "name": "unsloth", "description": "Local UI to run and train LLMs and diffusion models. Supports GGUF, MLX, Qwen4, DeepSeek-V4.1, MiniMax-H3, Gemma 4, FLUX and more.", "language": "Python", "stars": 82868, "starsToday": 344, "readme": "Unsloth is the first desktop app to run and train models.\n\nFeatures • Quickstart • Notebooks • Documentation\n\nDownload the native Unsloth Desktop app for your operating system:\n\nPlatform Link\n\nWindows (x64 and ARM64) Download\n\nmacOS Download\n\nLinux / Ubuntu (deb) Download\n\nLinux / Ubuntu (ARM64) (deb) Download\n\nLinux (AppImage) Download\n\nDownload from Unsloth or GitHub Releases.\n\nOr if you prefer …", "descZh": "在本地运行和训练大语言模型与扩散模型的界面。支持 GGUF、MLX、Qwen4、DeepSeek-V4.1、MiniMax-H3、Gemma 4、FLUX 等。", "readmeZh": "Unsloth 是第一个能运行和训练模型的桌面应用。\n\n功能 • 快速开始 • 笔记本 • 文档\n\n下载适合你操作系统的 Unsloth 桌面版：\n\n平台 链接\n\nWindows（x64 和 ARM64）下载\n\nmacOS 下载\n\nLinux / Ubuntu（deb）下载\n\nLinux / Ubuntu（ARM64）（deb）下载\n\nLinux（AppImage）下载\n\n可从 Unsloth 或 GitHub Releases 下载。\n\n如果你更喜欢…"}, {"owner": "hindsightai", "name": "hindsight", "description": "Hindsight: Agent Memory That Learns", "language": "Python", "stars": 68343, "starsToday": 1573, "readme": "Documentation • Integrations • Cookbook • Benchmarks • Paper • Hindsight Cloud\n\nHindsight™ is an agent memory system built to create smarter agents that learn over time. Most agent memory systems focus on recalling conversation history. Hindsight is focused on making agents that learn, not just remember.\n\nIt eliminates the shortcomings of alternative techniques such as RAG and knowledge graph and …", "descZh": "Hindsight：会学习的智能体记忆", "readmeZh": "文档 • 集成 • 示例 • 基准测试 • 论文 • Hindsight Cloud\n\nHindsight™ 是一套智能体记忆系统，用来打造能随时间不断学习的更聪明的智能体。多数智能体记忆系统只关注回忆对话历史，而 Hindsight 关注的是让智能体真正学习，而不只是记住。\n\n它消除了 RAG 和知识图谱等其他做法的不足，并且…"}, {"owner": "ruvnet", "name": "ruflo", "description": "🌊 The original agent harness. Deploy intelligent multi-player swarms, coordinate autonomous workflows, and build conversational AI systems. Features adaptive memory, self-learning intelligence, federation, vector RAG integration, and native Claude Code / Codex / Hermes and many more Integrated", "language": "TypeScript", "stars": 83804, "starsToday": 465, "readme": "An agent meta-harness for Claude Code and Codex.\n\nGet ruOS free → · Connect it to ChatGPT or Claude via MCP: https://ruos.cognitum.one/mcp\n\nRun this in your project folder:\n\nThen open Claude Code in the same folder and give it a real task, for example:\n\ninit adds ruflo's agents, hooks, memory and MCP server to the project, and Claude Code picks them up on its next start. Codex and other MCP client…", "descZh": "🌊 最早的智能体运行框架。可部署智能多人协作集群、编排自主工作流、构建对话式 AI 系统。具备自适应记忆、自学习、联邦协作、向量 RAG 集成，并原生集成 Claude Code / Codex / Hermes 等多种工具", "readmeZh": "面向 Claude Code 和 Codex 的智能体元框架。\n\n免费获取 ruOS → · 通过 MCP 连接到 ChatGPT 或 Claude：https://ruos.cognitum.one/mcp\n\n在你的项目文件夹里运行：\n\n然后在同一个文件夹打开 Claude Code，交给它一个真实任务，例如：\n\ninit 会把 ruflo 的智能体、钩子、记忆和 MCP 服务器加入项目，Claude Code 下次启动时就会加载它们。Codex 和其他 MCP 客户端…"}, {"owner": "mksglu", "name": "context-mode", "description": "Free, local plugin that keeps tool output out of your coding agent's context window. Sandbox and SQLite FTS5 search, 99% fewer bytes in context. Works with Claude Code, Codex, Pi, OMP, OpenCode, Gemini CLI, Copilot CLI and 4 more agents. Zero telemetry.", "language": "JavaScript", "stars": 35389, "starsToday": 114, "readme": "A free, local plugin for 11 coding agents. It keeps tool output out of your agent's context window and keeps all usage data on your machine. The plugin is free forever.\n\n35K GitHub stars · 1.1M npm downloads (read 2026-12-09, stats.json) · on the Hacker News front page and GitHub Trending: charts and sources\n\nThe Context Mode plugin is free and local, with its source open on GitHub. Context Mode G…", "descZh": "免费的本地插件，让工具输出不进入编程智能体的上下文窗口。沙箱加 SQLite FTS5 搜索，上下文字节数减少 99%。支持 Claude Code、Codex、Pi、OMP、OpenCode、Gemini CLI、Copilot CLI 等 11 种智能体。不收集任何遥测数据。", "readmeZh": "一个支持 11 种编程智能体的免费本地插件。它让工具输出不进入智能体的上下文窗口，所有使用数据都留在你的电脑上。插件永久免费。\n\nGitHub 3.5 万星标 · npm 下载 110 万次（2026-12-09 读取，stats.json）· 上过 Hacker News 首页和 GitHub 热榜：图表与来源\n\nContext Mode 插件免费、本地运行，源代码在 GitHub 上公开。Context Mode G…"}, {"owner": "PurpleDoubleD", "name": "locally-uncensored", "description": "The all-in-one local AI studio for your desktop: chat, image and video generation and a coding agent in one free, open source app. Windows and Linux. No Docker, no terminal, no cloud required.", "language": "TypeScript", "stars": 6325, "starsToday": 504, "readme": "The all-in-one local AI studio for your desktop. Chat, images, video and a coding agent in one app. Install it, pick a model, go.\n\nFree and open source. In local mode everything runs on your own machine. No Docker, no terminal, no config files. The platforms are listed under Download.\n\nDownload · Three steps · What is in the box · How it compares · Models · FAQ\n\nWhat it is: one desktop app for AI …", "descZh": "桌面上的一体化本地 AI 工作室：聊天、图片和视频生成、编程智能体，全部集成在一个免费开源的应用里。支持 Windows 和 Linux。不需要 Docker、终端或云端。", "readmeZh": "桌面上的一体化本地 AI 工作室。聊天、图片、视频和编程智能体都在一个应用里。安装、选模型、开用。\n\n免费且开源。本地模式下一切都在你自己的电脑上运行。不需要 Docker、终端或配置文件。支持的平台见「下载」。\n\n下载 · 三步上手 · 包含什么 · 与同类对比 · 模型 · 常见问题\n\n它是什么：一个用于 AI 的桌面应用…"}, {"owner": "langbot-app", "name": "LangBot", "description": "Production-grade platform for building agentic IM bots - 生产级多平台智能机器人开发平台/ Agent、知识库编排、插件系统 / Bots for Discord / Slack / LINE / Telegram / WeChat(企业微信, 企微智能机器人, 公众号) / 飞书 / 钉钉 / QQ / Matrix e.g. Integrated with ChatGPT(GPT), DeepSeek, Dify, n8n, Langflow, Coze, Claude, Gemini, GLM, Ollama, SiliconFlow, Kimi, openclaw / hermes agent, deerflow", "language": "Python", "stars": 20605, "starsToday": 265, "readme": "Production-grade platform for building agentic IM bots. Quickly build, debug, and ship AI bots to Slack, Discord, Telegram, WeChat, and more.\n\nEnglish / 简体中文 / 繁體中文 / 日本語 / Español / Français / 한국어 / Русский / Tiếng Việt\n\nWebsite ｜ Features ｜ Docs ｜ API ｜ Cloud ｜ Plugin Market ｜ Roadmap\n\nLangBot is an open-source, production-grade platform for building AI-powered instant messaging bots. It connect…", "descZh": "生产级的智能体即时通讯机器人开发平台——多平台智能机器人 / Agent、知识库编排、插件系统 / 支持 Discord、Slack、LINE、Telegram、微信（企业微信、企微智能机器人、公众号）、飞书、钉钉、QQ、Matrix 等。已集成 ChatGPT（GPT）、DeepSeek、Dify、n8n、Langflow、Coze、Claude、Gemini、GLM、Ollama、SiliconFlow、Kimi、openclaw / hermes agent、deerflow", "readmeZh": "生产级的智能体即时通讯机器人开发平台。快速构建、调试并发布 AI 机器人到 Slack、Discord、Telegram、微信等平台。\n\nEnglish / 简体中文 / 繁體中文 / 日本語 / Español / Français / 한국어 / Русский / Tiếng Việt\n\n官网 ｜ 功能 ｜ 文档 ｜ API ｜ 云服务 ｜ 插件市场 ｜ 路线图\n\nLangBot 是一个开源、生产级的 AI 即时通讯机器人开发平台。它连接…"}, {"owner": "ethanplusai", "name": "sellbird", "description": "Sellbird (formerly Harvey): the open-source outreach platform that runs on your Claude or ChatGPT plan. Finds companies and decision makers, verifies emails, writes personal cold email, sends it and handles the replies.", "language": "Python", "stars": 9800, "starsToday": 264, "readme": "The open-source outreach platform that lives inside your agent, on your Claude or ChatGPT plan.\n\nSellbird finds companies that need what you sell, finds the person who decides, checks their email address, writes each one a personal cold email, sends it and handles the replies. It runs on your own machine, and by default nothing goes out until you approve it.\n\nHarvey is now Sellbird. Same project, …", "descZh": "Sellbird（原名 Harvey）：在你的 Claude 或 ChatGPT 套餐上运行的开源客户开发平台。寻找公司和决策人、验证邮箱、撰写个性化的陌生开发邮件、发送并处理回复。", "readmeZh": "住在你的智能体里的开源客户开发平台，使用你的 Claude 或 ChatGPT 套餐。\n\nSellbird 会找到需要你产品的公司，找到能拍板的人，核实他们的邮箱，给每个人写一封个性化的开发邮件，发送并处理回复。它在你自己的电脑上运行，默认在你批准之前什么都不会发出去。\n\nHarvey 现在叫 Sellbird。还是同一个项目…"}, {"owner": "rancher", "name": "rancher", "description": null, "language": "Go", "stars": 26369, "starsToday": 169, "readme": "Rancher is an open source container management platform built for organizations that deploy containers in production. Rancher makes it easy to run Kubernetes everywhere, meet IT requirements, and empower DevOps teams.\n\nv2.16.0 - rancher/rancher:v2.16.0 / rancher/rancher:stable - Read the full release notes.\n\nTo get automated notifications of our latest release, you can watch the announcements cate…", "descZh": null, "readmeZh": "Rancher 是一个开源的容器管理平台，面向在生产环境部署容器的组织。Rancher 让你能轻松地在任何地方运行 Kubernetes、满足 IT 要求，并赋能 DevOps 团队。\n\nv2.16.0 - rancher/rancher:v2.16.0 / rancher/rancher:stable - 查看完整的发布说明。\n\n想自动收到最新版本的通知，可以关注公告分类…"}, {"owner": "XiaomingX", "name": "ai-money-maker-handbook", "description": "ai副业赚钱大集合，教你如何利用ai做一些副业项目，赚取更多额外收益。The Ultimate Guide to Making Money with AI Side Hustles: Learn how to leverage AI for some cool side gigs and rake in some extra cash. Check out the English version for more insights.", "language": null, "stars": 9689, "starsToday": 232, "readme": "欢迎大家贡献关于使用AI赚钱的案例，包括文章、网站、博客、推文等。\n\n欢迎投稿，推荐或自荐文章/软件/资源，请提交 issue 。\n\n这是一个关于AI副业赚钱方法、工具和平台的合集，希望帮助大家在AI时代利用智能技术赚取工作之余的额外收入。\n\n做内容搞流量：通过搞流量找到需要产品的用户，与别人合作促成交易。 卖铲子而非挖金子：挖金子风险大，卖工具更容易。 不想花钱就花时间：通过时间不断试错找到赚钱的方法。 做资产而不是卖时间：积累可以持续收益的资产，而不是一次性卖时间。\n\n自媒体流量是当下用AI做副业的最亲民路径。\n\n🌍 跨境出海技术栈\n\n🤖 AI搞钱原则手册\n\n🛠️ 构建你自己的X\n\n📋 1000个中国独立开发者项目\n\n📋 100k-us-domains:ai导航站点数据集\n\n🧠 世界上覆盖最全的优秀Qwen提示语大全\n\n1. 什么是 MAU 指标，什么是 ARR、PMF 2. 可转债和…", "descZh": "ai副业赚钱大集合，教你如何利用ai做一些副业项目，赚取更多额外收益。AI 副业赚钱终极指南：学习如何借助 AI 做一些有意思的副业，多赚点外快。想了解更多可以看英文版。", "readmeZh": null}, {"owner": "elastic", "name": "elasticsearch", "description": "Free and Open Source, Distributed, RESTful Search Engine", "language": "Java", "stars": 79223, "starsToday": 202, "readme": "= Elasticsearch\n\nElasticsearch is a distributed search and analytics engine, scalable data store and vector database optimized for speed and relevance on production-scale workloads. Elasticsearch is the foundation of Elastic's open Stack platform. Search in near real-time over massive datasets, perform vector searches, integrate with generative AI applications, and much more.\n\nUse cases enabled by…", "descZh": "免费开源的分布式 RESTful 搜索引擎", "readmeZh": "= Elasticsearch\n\nElasticsearch 是一个分布式搜索与分析引擎、可扩展的数据存储和向量数据库，针对生产规模工作负载的速度和相关性做了优化。它是 Elastic 开放技术栈的基础。可以对海量数据做近实时搜索、执行向量搜索、与生成式 AI 应用集成，等等。\n\n它支持的使用场景…"}];
+
+  const FEATURES = [
+    ["F-01", "今日のトレンド取得", "开页即取；左上「更新于」"],
+    ["F-02", "1 件表示", "中央卡片＋右上「第 i / n 个」和进度条"],
+    ["F-03", "キーボードで送る", "→ / ←；到头时下方提示"],
+    ["F-04", "GitHub で開く", "回车 → 新标签页"],
+    ["F-05", "README の冒頭表示", "卡片下半部分"],
+    ["F-06", "読込中・失敗と再試行", "读取中 / 失败画面，「重试」或回车"],
+    ["F-07", "简介・项目说明的中文翻译", "卡片内显示中文；T 切换原文；标签显示状态"],
+    ["F-08", "手动更新", "左上「↻ 更新 R」或 R 键；没数据时的「获取」"],
+    ["F-09", "保存，关掉再开也能看", "打开时直接显示上次的数据；没取过时显示「还没有获取过热榜」"],
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString("en-US");
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let index = 0;
+  let screen = "ok";               // ok | empty | loading | err-network | err-parse | err-upstream
+  // 保存してあるデータ（ダミー: 2 日前の 09:41 に取得）
+  const twoDaysAgo = () => { const d = new Date(Date.now() - 2 * 86400000); d.setHours(9, 41, 0, 0); return d; };
+  let fetchedAt = twoDaysAgo();
+  let updating = false;            // 更新中（データがあるとき）
+  let nextUpdate = "ok";           // 次の更新の結果（確認用）
+  let readmeOverride = "auto";     // auto | loading | none | limit | error
+  const readmeCache = new Map();
+  const readmePending = new Set();
+  let toastTimer = 0;
+  let showOriginal = false;        // T で切り替え
+  let transOverride = "auto";      // auto | loading | error
+  const transCache = new Set();    // 翻訳済みの件（ダミー）
+
+  const ERRORS = {
+    "err-network": "连不上 GitHub（网络不通或超时）",
+    "err-parse": "GitHub 热榜页面的结构可能变了，暂时读不出仓库",
+    "err-upstream": "GitHub 返回了错误（503）",
+    "err-local": "连不上本地服务（请确认 npm start 还在运行）",
+  };
+
+  const keyOf = (r) => r.owner + "/" + r.name;
+  // 取得時刻: 今日なら HH:MM、それ以前なら M月D日 HH:MM（R-02-6）
+  function fmtFetched(d) {
+    const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return sameDay ? hm : (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm;
+  }
+
+  // ダミーの README 取得（初回 600ms、以後は使い回し。次の 1 件は先に取る）
+  function requestReadme(i) {
+    const r = REPOS[i];
+    if (!r) return;
+    const k = keyOf(r);
+    if (readmeCache.has(k) || readmePending.has(k)) return;
+    readmePending.add(k);
+    setTimeout(() => {
+      readmePending.delete(k);
+      readmeCache.set(k, "ok");
+      transCache.add(k);
+      if (index === i) { renderReadme(); renderTexts(); }
+    }, 600);
+  }
+
+  // 訳文の状態: ok | loading | error | original（T で原文表示）
+  function transState() {
+    const r = REPOS[index];
+    if (showOriginal) return "original";
+    if (transOverride !== "auto") return transOverride;
+    return transCache.has(keyOf(r)) ? "ok" : "loading";
+  }
+  function renderTexts() {
+    const r = REPOS[index];
+    const st = transState();
+    const desc = $("repo-desc");
+    const descText = st === "ok" ? (r.descZh || r.description) : r.description;
+    if (descText) { desc.textContent = descText; desc.classList.remove("is-empty"); }
+    else { desc.textContent = "（没有简介）"; desc.classList.add("is-empty"); }
+    const tag = $("translate-tag");
+    tag.innerHTML = st === "ok" ? '中文翻译 · 按 <span class="kbd">T</span> 看原文'
+      : st === "original" ? '原文 · 按 <span class="kbd">T</span> 看中文'
+      : st === "loading" ? "正在翻译…"
+      : '翻译失败，显示原文 · 按 <span class="kbd">T</span> 重试';
+  }
+
+  function renderReadme() {
+    const body = $("readme-body");
+    const r = REPOS[index];
+    let mode = readmeOverride;
+    if (mode === "auto") mode = readmeCache.has(keyOf(r)) ? (r.readme ? "ok" : "none") : "loading";
+    body.className = "readme-body";
+    body.textContent = "";
+    if (mode === "ok") {
+      // 文字としてだけ表示（R-05-2）。段落ごとに <p>
+      const st = transState();
+      const text = st === "ok" ? (r.readmeZh || r.readme) : r.readme;
+      text.split(/\n{2,}/).forEach(t => { const p = document.createElement("p"); p.textContent = t; body.appendChild(p); });
+    } else if (mode === "loading") {
+      body.classList.add("is-status", "is-loading");
+      body.textContent = "正在读取项目说明…";
+    } else if (mode === "none") {
+      body.classList.add("is-status");
+      body.textContent = "这个仓库没有项目说明（README）";
+    } else if (mode === "limit") {
+      body.classList.add("is-status");
+      body.textContent = "项目说明暂时取不到：GitHub 访问次数已达上限，约 25 分钟后恢复";
+    } else {
+      body.classList.add("is-status");
+      body.textContent = "项目说明读取失败";
+    }
+  }
+
+  // ===== 壁紙: 件ごとに色面の位置が決まる。越火，琥珀色的面越大 =====
+  const MAX_TODAY = Math.max(...REPOS.map(r => r.starsToday));
+  const heat = (r) => Math.sqrt(r.starsToday / MAX_TODAY);
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function updateWallpaper() {
+    const r = rng(300 + index * 7919);
+    const h = heat(REPOS[index]);
+    const place = (id, x, y, size, op) => {
+      const b = $(id);
+      b.style.left = x + "%"; b.style.top = y + "%";
+      b.style.width = size + "vmax"; b.style.height = size + "vmax";
+      b.style.opacity = op;
+    };
+    place("blob-1", 5 + r() * 25, 5 + r() * 30, 48 + r() * 12, 0.9);
+    place("blob-2", 50 + r() * 25, 45 + r() * 25, 50 + r() * 12, 0.9);
+    place("blob-3", 45 + r() * 30, 0 + r() * 25, 26 + 26 * h, 0.35 + 0.55 * h);
+    place("blob-4", 0 + r() * 30, 50 + r() * 25, 18 + 22 * h, 0.25 + 0.5 * h);
+  }
+
+  function renderCard(direction) {
+    const r = REPOS[index];
+    const card = $("repo-card");
+    // 直前のカードの写しを作って逆方向へ送り出す（連打されたら前の写しは消す）
+    document.querySelectorAll(".repo-card.ghost").forEach(g => g.remove());
+    if (direction && !reduceMotion()) {
+      const ghost = card.cloneNode(true);
+      [ghost, ...ghost.querySelectorAll("[id],[data-id],[data-f]")].forEach(el => { el.removeAttribute("id"); el.removeAttribute("data-id"); el.removeAttribute("data-f"); });
+      ghost.classList.remove("slide-next", "slide-prev", "bump-end", "bump-start");
+      ghost.classList.add("ghost", direction === "slide-next" ? "out-left" : "out-right");
+      ghost.setAttribute("aria-hidden", "true");
+      card.after(ghost);
+      ghost.addEventListener("animationend", () => ghost.remove());
+    }
+    $("repo-owner").textContent = r.owner + " /";
+    $("repo-name").textContent = r.name;
+    $("today-stars").textContent = "+" + fmt(r.starsToday);
+    $("repo-stars").textContent = fmt(r.stars);
+    renderTexts();
+    if (r.language) { $("repo-lang").textContent = r.language; $("chip-lang").hidden = false; }
+    else { $("chip-lang").hidden = true; }
+    $("position").innerHTML = "第 <strong>" + (index + 1) + "</strong> / " + REPOS.length + " 个";
+    $("progress-fill").style.width = ((index + 1) / REPOS.length * 100) + "%";
+    requestReadme(index);
+    requestReadme(index + 1);
+    renderReadme();
+    card.classList.remove("slide-next", "slide-prev", "bump-end", "bump-start");
+    if (direction) { void card.offsetWidth; card.classList.add(direction); }
+    updateWallpaper();
+  }
+
+  function render(direction) {
+    const ok = screen === "ok";
+    $("repo-card").hidden = !ok;
+    $("state-loading").hidden = screen !== "loading";
+    $("state-error").hidden = !screen.startsWith("err-");
+    $("state-empty").hidden = screen !== "empty";
+    $("fetched-at").textContent = (ok || updating) ? fmtFetched(fetchedAt) : "--:--";
+    $("refresh").setAttribute("aria-busy", String(updating || screen === "loading"));
+    $("refresh-label").textContent = (updating || screen === "loading") ? "正在更新…" : "更新";
+    $("refresh-kbd").hidden = updating || screen === "loading";
+    $("position-wrap").style.visibility = ok ? "visible" : "hidden";
+    $("keyhints").classList.toggle("is-dim", !ok);
+    if (ok) renderCard(direction);
+    if (screen.startsWith("err-")) $("error-reason").textContent = ERRORS[screen];
+    document.querySelectorAll("#rv-screen .rv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.screen === screen)));
+    document.querySelectorAll("#rv-readme .rv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.readme === readmeOverride)));
+    document.querySelectorAll("#rv-trans .rv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.trans === transOverride)));
+    document.querySelectorAll("#rv-next .rv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.next === nextUpdate)));
+  }
+
+  // 更新（F-08）: データがあればカードを出したまま更新し、無ければ「获取中」の画面にする
+  function refresh() {
+    if (updating || screen === "loading") return;
+    const hasData = screen === "ok";
+    if (hasData) updating = true; else screen = "loading";
+    render();
+    setTimeout(() => {
+      updating = false;
+      if (nextUpdate === "ok") {
+        fetchedAt = new Date();
+        index = 0; screen = "ok"; readmeOverride = "auto"; transOverride = "auto";
+        render();
+      } else if (hasData) {
+        render();
+        toast("更新失败：" + ERRORS[nextUpdate], 4000);
+      } else {
+        screen = nextUpdate;
+        render();
+      }
+    }, 1500);
+  }
+  function toast(text, ms = 2000) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.add("is-visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("is-visible"), ms);
+  }
+
+  function bump(cls) {
+    const card = $("repo-card");
+    card.classList.remove("slide-next", "slide-prev", "bump-end", "bump-start");
+    void card.offsetWidth; card.classList.add(cls);
+  }
+
+  function go(delta) {
+    const next = index + delta;
+    if (next >= REPOS.length) { toast("已经是最后一个了"); bump("bump-end"); return; }
+    if (next < 0) { toast("已经是第一个了"); bump("bump-start"); return; }
+    index = next;
+    readmeOverride = "auto";
+    transOverride = "auto";
+    render(delta > 0 ? "slide-next" : "slide-prev");
+  }
+
+  // ===== キー操作（R-03-3, R-03-4, R-04-2, R-06-2） =====
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "?") { togglePanel(); return; }
+    if (e.key === "Escape") { togglePanel(false); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === "r" || e.key === "R") {
+      if (e.target.closest && e.target.closest("[data-review-aid]")) return;
+      refresh();
+      return;
+    }
+    if ((e.key === "t" || e.key === "T") && screen === "ok") {
+      if (transOverride === "error") { transOverride = "auto"; transCache.delete(keyOf(REPOS[index])); readmeCache.delete(keyOf(REPOS[index])); requestReadme(index); }
+      else showOriginal = !showOriginal;
+      render();
+      return;
+    }
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      if (screen !== "ok") return;
+      e.preventDefault();
+      go(e.key === "ArrowRight" ? 1 : -1);
+    } else if (e.key === "Enter") {
+      if (e.shiftKey) return;
+      if (e.target.closest && e.target.closest("[data-review-aid]")) return;
+      e.preventDefault();
+      if (screen === "ok") {
+        const r = REPOS[index];
+        window.open("https://github.com/" + r.owner + "/" + r.name, "_blank", "noopener");
+      } else if (screen.startsWith("err-") || screen === "empty") {
+        refresh();
+      }
+    }
+  });
+  $("retry").addEventListener("click", refresh);
+  $("fetch-first").addEventListener("click", refresh);
+  $("refresh").addEventListener("click", () => { refresh(); $("refresh").blur(); });
+
+  // ===== 確認用メニュー =====
+  function togglePanel(force) {
+    const p = $("rv-panel");
+    const open = force === undefined ? p.hidden : force;
+    p.hidden = !open;
+    $("rv-fab").setAttribute("aria-expanded", String(open));
+    if (open) $("rv-callout").hidden = true;
+  }
+  $("rv-fab").addEventListener("click", () => togglePanel());
+  document.querySelectorAll("#rv-screen .rv").forEach(b => b.addEventListener("click", () => { screen = b.dataset.screen; render(); b.blur(); }));
+  document.querySelectorAll("#rv-next .rv").forEach(b => b.addEventListener("click", () => { nextUpdate = b.dataset.next; render(); b.blur(); }));
+  document.querySelectorAll("#rv-date .rv").forEach(b => b.addEventListener("click", () => {
+    fetchedAt = b.dataset.date === "today" ? (() => { const d = new Date(); d.setHours(9, 41, 0, 0); return d; })() : twoDaysAgo();
+    if (screen !== "ok") screen = "ok";
+    render(); b.blur();
+  }));
+  document.querySelectorAll("#rv-readme .rv").forEach(b => b.addEventListener("click", () => {
+    readmeOverride = b.dataset.readme;
+    if (screen !== "ok") screen = "ok";
+    render(); b.blur();
+  }));
+  document.querySelectorAll("#rv-trans .rv").forEach(b => b.addEventListener("click", () => {
+    transOverride = b.dataset.trans; showOriginal = false;
+    if (screen !== "ok") screen = "ok";
+    render(); b.blur();
+  }));
+  document.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => {
+    const j = b.dataset.jump;
+    index = j === "first" ? 0 : j === "last" ? REPOS.length - 1
+      : j === "nodesc" ? REPOS.findIndex(r => !r.description)
+      : REPOS.findIndex(r => !r.language);
+    screen = "ok"; readmeOverride = "auto"; render(); b.blur();
+  }));
+  const ft = $("rv-features");
+  FEATURES.forEach(([id, name, where]) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td class="rv-check" title="确认后点一下">⬜</td><td><span class="rv-id">' + id + "</span> " + name + "<br><span style=\"color:#a9acb5\">" + where + "</span></td>";
+    tr.firstChild.addEventListener("click", (ev) => { ev.target.textContent = ev.target.textContent === "⬜" ? "✅" : "⬜"; });
+    ft.appendChild(tr);
+  });
+
+  const params = new URLSearchParams(location.search);
+  const startAt = Number(params.get("i"));
+  if (startAt > 0 && startAt < REPOS.length) index = startAt;
+  const startScreen = params.get("s");   // 確認用: ?s=empty などで最初の状態を選ぶ
+  if (startScreen && ["ok", "empty", "loading", "err-network", "err-parse", "err-upstream", "err-local"].includes(startScreen)) screen = startScreen;
+  updateWallpaper();
+  render();
+})();
+</script>
+</body>
+</html>
