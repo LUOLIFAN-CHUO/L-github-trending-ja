@@ -90,3 +90,4 @@
 | 2026-12-10 | TC-20・TC-25 の `a/..` の期待値を修正（T12） | `..` を含むパスは URL の正規化（Request と Node の受け口の両方）でルートに届かず 404 E-NOT-FOUND になる（--path-as-is でも同じ）。07 TC-20・TC-25 を修正し、E-VALIDATION の確かめには `a/b%20c`・`a%2Fb/c` を使う | — |
 | 2026-12-10 | 訳すかの判定と訳の失敗の細部を明記（T12） | 漢字が 1 つも無い文は中国語とみなさない。送った description に null が返ったら E-TRANSLATE-FAILED。05 API-03 Process 5・7 を修正 | — |
 | 2026-12-10 | 認証情報の置き場所を本人の決定で変更 | 本人が別のプロジェクトで作った `~/.config/jobmkt/api_key`（600）を共用し、起動時だけ読んで `ANTHROPIC_API_KEY` に入れる（alias `trending`）。06 §3・§4 を修正 | — |
+| 2026-12-10 | デスクトップのダブルクリックで起動する入口を本人の決定で追加 | `scripts/github-trending.bat` と `scripts/windows-start.sh`。窓を閉じれば止まる。動いていればブラウザを開くだけ。06 §2 を修正 | — |
