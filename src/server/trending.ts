@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { ApiError } from "./errors.ts";
 import type { Repo } from "./store.ts";
 
 const OWNER = /^[A-Za-z0-9-]{1,39}$/;
@@ -54,5 +55,61 @@ export function parseTrending(html: string): Repo[] {
       starsToday: toCount(today?.[1]),
     });
   });
+  return repos;
+}
+
+export const TRENDING_URL = "https://github.com/trending";
+export const USER_AGENT = "github-trending-viewer";
+const TIMEOUT_MS = 10_000;
+
+/**
+ * 今日・全言語のトレンドを取りに行き、件を返す（05 API-04 Process 2〜5）。
+ * 失敗は ApiError で投げる。
+ */
+export async function fetchTrending(
+  fetchFn: typeof fetch,
+  log: (line: string) => void,
+): Promise<Repo[]> {
+  const controller = new AbortController();
+  // setTimeout で止める（テストの偽のタイマーで進められるように）
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let res: Response;
+  let body: string;
+  try {
+    res = await fetchFn(TRENDING_URL, {
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
+      signal: controller.signal,
+    });
+    body = await res.text();
+  } catch (err) {
+    log(
+      `[github] ${TRENDING_URL} E-UPSTREAM-UNREACHABLE ${(err as Error).message}`,
+    );
+    throw new ApiError(
+      502,
+      "E-UPSTREAM-UNREACHABLE",
+      "Could not reach github.com.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.status < 200 || res.status > 299) {
+    log(`[github] ${TRENDING_URL} E-UPSTREAM-STATUS ${res.status}`);
+    throw new ApiError(
+      502,
+      "E-UPSTREAM-STATUS",
+      "github.com returned an error.",
+      { status: res.status },
+    );
+  }
+  const repos = parseTrending(body);
+  if (repos.length === 0) {
+    log(`[github] ${TRENDING_URL} E-UPSTREAM-PARSE no repositories found`);
+    throw new ApiError(
+      502,
+      "E-UPSTREAM-PARSE",
+      "No repositories could be read from the trending page.",
+    );
+  }
   return repos;
 }

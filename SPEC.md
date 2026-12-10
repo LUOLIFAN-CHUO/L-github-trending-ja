@@ -70,7 +70,7 @@ Every commit: npm run check              # typecheck → format:check → test
 Format (手で): npx prettier --write {変更したファイル}   # 検査ではない。触ったファイルだけに使う
 ```
 
-- `.prettierignore` に `docs/design/mocks/`、`dist/`、`package-lock.json`、`*.md` を入れる。凍結したモックと設計書・仕様・計画の文書は書式の道具が絶対に書き換えないようにする。
+- `.prettierignore` に `docs/design/mocks/`、`dist/`、`package-lock.json`、`tests/fixtures/`、`*.md` を入れる。凍結したモック、保存した外部のページ、設計書・仕様・計画の文書は書式の道具が絶対に書き換えないようにする。
 - これらのコマンドは土台作成のタスク（T1）で `package.json` に入る。それまでは動かない。
 - esbuild・tsc・Vitest のフラグと設定の書き方は、土台作成のときに各公式文書で確かめ、確かめた URL をコミットメッセージに残す。
 
