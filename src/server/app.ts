@@ -10,9 +10,19 @@ import {
   type ReadmeEntry,
   type Snapshot,
   type Store,
+  type TranslationEntry,
 } from "./store.ts";
 import { extractExcerpt, fetchReadme } from "./readme.ts";
 import { fetchTrending, isValidName, isValidOwner } from "./trending.ts";
+import {
+  DEFAULT_TRANSLATE_MODEL,
+  finishTranslation,
+  isChinese,
+  sourceHash,
+  translateTexts,
+  type ClaudeClient,
+  type Texts,
+} from "./translate.ts";
 
 export type AppDeps = {
   store: Store;
@@ -21,6 +31,10 @@ export type AppDeps = {
   log: (line: string) => void;
   /** API-04 の成功の後に呼ぶ（JOB-01 を始める。05 API-04 Process 7） */
   onRefreshed?: (snapshot: Snapshot) => void;
+  /** Claude API のクライアントを作る（05 §5）。作れないとき（認証情報が無い）は投げる */
+  claude?: () => ClaudeClient;
+  /** 翻訳に使うモデル（環境変数 TRANSLATE_MODEL。06 §4） */
+  translateModel?: string;
   /** 配信するファイルの置き場所（06 §3）。テストで束ねた JS の場所を差し替える */
   staticRoots?: Partial<StaticRoots>;
 };
@@ -148,6 +162,91 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ paragraphs: entry.paragraphs, truncated: entry.truncated });
   });
 
+  // API-03 訳文。同じ原文は 1 回だけ訳して保存する（R-07-6）
+  const translationInflight = new Map<string, Promise<TranslationEntry>>();
+  async function loadTranslation(key: string): Promise<TranslationEntry> {
+    const snapshot = store.get();
+    const repo = snapshot?.repos.find((r) => repoKey(r) === key);
+    if (!snapshot || !repo) {
+      throw new ApiError(
+        404,
+        "E-NOT-IN-LIST",
+        "This repository is not in the saved list.",
+      );
+    }
+    const readme = snapshot.readmes[key];
+    const source: Texts = {
+      description: repo.description,
+      paragraphs: readme?.status === "ok" ? readme.paragraphs : [],
+    };
+    const truncated = readme?.status === "ok" && readme.truncated;
+    const hash = sourceHash(source);
+    const saved = snapshot.translations[key];
+    if (saved?.sourceHash === hash) return saved;
+
+    // 中国語の文は訳さない（R-07-2）。訳さない側は送らない（API-03 Process 7）
+    const sendDescription =
+      source.description !== null && !isChinese(source.description);
+    const sendParagraphs =
+      source.paragraphs.length > 0 && !isChinese(source.paragraphs.join("\n"));
+    let result: Texts = source;
+    const translated = sendDescription || sendParagraphs;
+    if (translated) {
+      const out = await translateTexts(
+        () => (deps.claude ?? missingClaude)(),
+        deps.translateModel ?? DEFAULT_TRANSLATE_MODEL,
+        key,
+        {
+          description: sendDescription ? source.description : null,
+          paragraphs: sendParagraphs ? source.paragraphs : [],
+        },
+        log,
+      );
+      result = {
+        description: sendDescription ? out.description : source.description,
+        paragraphs: sendParagraphs
+          ? finishTranslation(out.paragraphs, truncated)
+          : source.paragraphs,
+      };
+    }
+    const entry: TranslationEntry = {
+      sourceHash: hash,
+      ...result,
+      translated,
+      translatedAt: deps.now().toISOString(),
+    };
+    // 今の一覧にある件だけ保存する（04 §6）
+    await store.update((current) =>
+      current && current.repos.some((r) => repoKey(r) === key)
+        ? {
+            ...current,
+            translations: { ...current.translations, [key]: entry },
+          }
+        : current,
+    );
+    return entry;
+  }
+  app.get("/api/translation/:owner/:name", async (c) => {
+    const { owner, name } = c.req.param();
+    if (!isValidOwner(owner) || !isValidName(name)) {
+      throw new ApiError(400, "E-VALIDATION", "Invalid owner or name.");
+    }
+    const key = `${owner}/${name}`;
+    let pending = translationInflight.get(key);
+    if (!pending) {
+      pending = loadTranslation(key).finally(() =>
+        translationInflight.delete(key),
+      );
+      translationInflight.set(key, pending);
+    }
+    const entry = await pending;
+    return c.json({
+      description: entry.description,
+      paragraphs: entry.paragraphs,
+      translated: entry.translated,
+    });
+  });
+
   // 配信するパス（06 §3）。表に無いものは notFound へ
   const roots = { ...DEFAULT_ROOTS, ...deps.staticRoots };
   app.get("/", serveStatic({ path: join(roots.client, "index.html") }));
@@ -189,4 +288,12 @@ export function listen(app: Hono, port: number): Promise<ServerType> {
       () => resolve(server),
     );
   });
+}
+
+function missingClaude(): ClaudeClient {
+  throw new ApiError(
+    503,
+    "E-TRANSLATE-AUTH",
+    "Claude API client is not configured.",
+  );
 }
