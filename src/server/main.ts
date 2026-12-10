@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createApp, listen } from "./app.ts";
+import { startupLines } from "./startup.ts";
 import { createStore, dataDir, loadSnapshot } from "./store.ts";
 import { createClaudeClient, type ClaudeClient } from "./translate.ts";
 
@@ -26,4 +28,14 @@ const app = createApp({
 });
 
 await listen(app, port);
-console.log(`${pkg.name} ${pkg.version} — http://localhost:${port}`);
+const saved = store.get();
+for (const line of startupLines({
+  name: pkg.name,
+  version: pkg.version,
+  port,
+  file: join(dir, "snapshot.json"),
+  fetchedAt: saved ? new Date(saved.fetchedAt) : null,
+  env: process.env,
+})) {
+  log(line);
+}
