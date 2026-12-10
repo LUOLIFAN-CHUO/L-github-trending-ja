@@ -160,3 +160,37 @@ export function updateWallpaper(repos: Repo[], index: number): void {
   place("blob-3", 45 + r() * 30, 0 + r() * 25, 26 + 26 * h, 0.35 + 0.55 * h);
   place("blob-4", 0 + r() * 30, 50 + r() * 25, 18 + 22 * h, 0.25 + 0.5 * h);
 }
+
+/** 画面で持つ README の結果（05 §6） */
+export type ReadmeView =
+  | { state: "loading" }
+  | { state: "ok"; paragraphs: string[] }
+  | { state: "none" }
+  | { state: "limit"; minutes: number }
+  | { state: "failed" };
+
+/** E-12 の本文（03「カード内の状態（E-12）」）。文字としてだけ入れる（R-05-2） */
+export function renderReadme(view: ReadmeView): void {
+  const body = $("readme-body");
+  body.className = "readme-body";
+  body.textContent = "";
+  if (view.state === "ok" && view.paragraphs.length > 0) {
+    for (const text of view.paragraphs) {
+      const p = document.createElement("p");
+      p.textContent = text;
+      body.append(p);
+    }
+    return;
+  }
+  body.classList.add("is-status");
+  if (view.state === "loading") {
+    body.classList.add("is-loading");
+    body.textContent = "正在读取项目说明…";
+  } else if (view.state === "ok" || view.state === "none") {
+    body.textContent = "这个仓库没有项目说明（README）";
+  } else if (view.state === "limit") {
+    body.textContent = `项目说明暂时取不到：GitHub 访问次数已达上限，约 ${view.minutes} 分钟后恢复`;
+  } else {
+    body.textContent = "项目说明读取失败";
+  }
+}

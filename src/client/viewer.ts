@@ -1,13 +1,15 @@
 // 画面 S-01 の状態と操作（03 の状態表・操作表）
-import { getTrending, refreshTrending, type Repo } from "./api.ts";
+import { getReadme, getTrending, refreshTrending, type Repo } from "./api.ts";
 import {
   $,
   bump,
   fmtFetched,
   listFailureReason,
   renderCard,
+  renderReadme,
   toast,
   updateWallpaper,
+  type ReadmeView,
   type Slide,
 } from "./render.ts";
 
@@ -43,10 +45,51 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     $("position-wrap").style.visibility = ok ? "visible" : "hidden";
     $("keyhints").classList.toggle("is-dim", !ok);
     if (screen === "error") $("error-reason").textContent = errorReason;
-    if (ok) renderCard(repos, index, direction);
+    if (ok) {
+      renderCard(repos, index, direction);
+      renderReadme(readmes.get(keyOf(repos[index])) ?? { state: "loading" });
+    }
+  }
+
+  // 画面の README の使い回し（05 §6）。ページを開いている間だけ持つ
+  const readmes = new Map<string, ReadmeView>();
+  const keyOf = (r: Repo) => `${r.owner}/${r.name}`;
+
+  async function loadReadme(r: Repo): Promise<void> {
+    const key = keyOf(r);
+    readmes.set(key, { state: "loading" });
+    const result = await getReadme(r.owner, r.name);
+    let view: ReadmeView;
+    if (result.ok) view = { state: "ok", paragraphs: result.data.paragraphs };
+    else if (result.error.code === "E-README-NOT-FOUND")
+      view = { state: "none" };
+    else if (result.error.code === "E-GITHUB-RATE-LIMITED")
+      view = {
+        state: "limit",
+        minutes: Number(result.error.details?.retryAfterMinutes ?? 1),
+      };
+    else view = { state: "failed" };
+    // 更新で一覧が替わった後の古い応答は捨てる
+    if (readmes.get(key)?.state !== "loading") return;
+    readmes.set(key, view);
+    if (screen === "ok" && keyOf(repos[index]) === key) renderReadme(view);
+  }
+
+  /** カードを出したとき: 表示中と次の 1 件の README（R-05-7、03 操作表「カードを出す」） */
+  function prefetch(): void {
+    const shown = repos[index];
+    const known = readmes.get(keyOf(shown))?.state;
+    // 失敗・上限は、その件を表示したときに取り直す
+    if (known === undefined || known === "failed" || known === "limit")
+      void loadReadme(shown);
+    const next = repos[index + 1];
+    if (next && !readmes.has(keyOf(next))) void loadReadme(next);
+    if (screen === "ok")
+      renderReadme(readmes.get(keyOf(shown)) ?? { state: "loading" });
   }
 
   function show(list: { fetchedAt: string; repos: Repo[] }): void {
+    readmes.clear();
     repos = list.repos;
     fetchedAt = new Date(list.fetchedAt);
     index = 0;
@@ -61,10 +104,12 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     const result = await refreshTrending();
     if (result.ok) {
       show(result.data);
-    } else {
-      screen = "error";
-      errorReason = listFailureReason(result.error);
+      render();
+      prefetch();
+      return;
     }
+    screen = "error";
+    errorReason = listFailureReason(result.error);
     render();
   }
 
@@ -82,6 +127,7 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     if (result.ok) {
       show(result.data);
       render();
+      prefetch();
     } else {
       // 表示中の件・位置はそのまま（R-06-4）
       render();
@@ -104,6 +150,7 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     }
     index = next;
     render(delta > 0 ? "slide-next" : "slide-prev");
+    prefetch();
   }
 
   /** 表示中の件の GitHub ページだけを新しいタブで開く（R-04-1, R-04-3） */
@@ -122,7 +169,11 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     const result = await getTrending();
     if (result.ok) {
       show(result.data);
-    } else if (result.error.code === "E-NO-DATA") {
+      render();
+      prefetch();
+      return;
+    }
+    if (result.error.code === "E-NO-DATA") {
       screen = "empty";
     } else {
       screen = "error";

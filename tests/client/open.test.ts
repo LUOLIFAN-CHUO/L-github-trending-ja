@@ -20,6 +20,9 @@ const NOW = new Date(2026, 11, 10, 12, 0, 0);
 const at = (day: number, h: number, m: number) =>
   new Date(2026, 11, day, h, m).toISOString();
 
+const listCalls = (calls: string[]) =>
+  calls.filter((c) => !c.startsWith("GET /api/readme/"));
+
 let viewer: Viewer | undefined;
 beforeEach(() => mountPage());
 afterEach(() => {
@@ -50,7 +53,8 @@ describe("開いたとき: 保存した一覧がある（TC-30）", () => {
     expect($("repo-stars").textContent).toBe("14,808");
     expect($("position").textContent).toBe("第 1 / 12 个");
     expect($("fetched-at").textContent).toBe("09:41");
-    expect(api.calls).toEqual(["GET /api/trending"]);
+    // 一覧について呼ぶのは API-01 だけ（README の API-02 は T11 から）
+    expect(listCalls(api.calls)).toEqual(["GET /api/trending"]);
   });
 
   it("前日以前に取得した一覧は「M月D日 HH:MM」で出す", async () => {
@@ -124,7 +128,7 @@ describe("保存した一覧が無い（TC-49）", () => {
     expect(visible("repo-card")).toBe(true);
     expect($("position").textContent).toBe("第 1 / 3 个");
     expect($("fetched-at").textContent).toBe("11:30");
-    expect(api.calls).toEqual([
+    expect(listCalls(api.calls)).toEqual([
       "GET /api/trending",
       "POST /api/trending/refresh",
     ]);

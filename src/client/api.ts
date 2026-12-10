@@ -44,3 +44,11 @@ export const getTrending = () => call<TrendingList>("/api/trending");
 /** API-04 一覧の更新 */
 export const refreshTrending = () =>
   call<TrendingList>("/api/trending/refresh", { method: "POST" });
+
+export type ReadmeExcerpt = { paragraphs: string[]; truncated: boolean };
+
+/** API-02 README の冒頭 */
+export const getReadme = (owner: string, name: string) =>
+  call<ReadmeExcerpt>(
+    `/api/readme/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+  );
