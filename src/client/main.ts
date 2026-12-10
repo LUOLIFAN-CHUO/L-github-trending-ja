@@ -1,2 +1,4 @@
-// 画面の処理（03 の状態表・操作表）。T7 以降で中身を入れる
-export {};
+// 画面の入口（esbuild で dist/client/app.js に束ねる）
+import { startViewer } from "./viewer.ts";
+
+startViewer();
