@@ -52,3 +52,15 @@ export const getReadme = (owner: string, name: string) =>
   call<ReadmeExcerpt>(
     `/api/readme/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
   );
+
+export type Translation = {
+  description: string | null;
+  paragraphs: string[];
+  translated: boolean;
+};
+
+/** API-03 訳文 */
+export const getTranslation = (owner: string, name: string) =>
+  call<Translation>(
+    `/api/translation/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
+  );

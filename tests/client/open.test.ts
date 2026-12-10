@@ -21,7 +21,7 @@ const at = (day: number, h: number, m: number) =>
   new Date(2026, 11, day, h, m).toISOString();
 
 const listCalls = (calls: string[]) =>
-  calls.filter((c) => !c.startsWith("GET /api/readme/"));
+  calls.filter((c) => !/^GET \/api\/(readme|translation)\//.test(c));
 
 let viewer: Viewer | undefined;
 beforeEach(() => mountPage());
@@ -53,7 +53,7 @@ describe("開いたとき: 保存した一覧がある（TC-30）", () => {
     expect($("repo-stars").textContent).toBe("14,808");
     expect($("position").textContent).toBe("第 1 / 12 个");
     expect($("fetched-at").textContent).toBe("09:41");
-    // 一覧について呼ぶのは API-01 だけ（README の API-02 は T11 から）
+    // 一覧について呼ぶのは API-01 だけ（README の API-02・訳の API-03 は除いて数える）
     expect(listCalls(api.calls)).toEqual(["GET /api/trending"]);
   });
 

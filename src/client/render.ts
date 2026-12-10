@@ -89,15 +89,7 @@ export function renderCard(
   $("repo-name").textContent = r.name;
   $("today-stars").textContent = `+${fmt(r.starsToday)}`;
   $("repo-stars").textContent = fmt(r.stars);
-  const desc = $("repo-desc");
-  // 外から来た文字は textContent で入れる（R-05-2, R-07-9）
-  if (r.description) {
-    desc.textContent = r.description;
-    desc.classList.remove("is-empty");
-  } else {
-    desc.textContent = "（没有简介）";
-    desc.classList.add("is-empty");
-  }
+  setDescription(r.description);
   if (r.language) {
     $("repo-lang").textContent = r.language;
     $("chip-lang").hidden = false;
@@ -193,4 +185,35 @@ export function renderReadme(view: ReadmeView): void {
   } else {
     body.textContent = "项目说明读取失败";
   }
+}
+
+/** E-09 の説明。外から来た文字は textContent で入れる（R-05-2, R-07-9） */
+export function setDescription(text: string | null): void {
+  const desc = $("repo-desc");
+  if (text) {
+    desc.textContent = text;
+    desc.classList.remove("is-empty");
+  } else {
+    desc.textContent = "（没有简介）";
+    desc.classList.add("is-empty");
+  }
+}
+
+export type TagKind = "ok" | "original" | "loading" | "failed";
+
+const kbdT = () => {
+  const k = document.createElement("span");
+  k.className = "kbd";
+  k.textContent = "T";
+  return k;
+};
+
+/** E-20 訳の札（03「カード内の状態（E-20）」） */
+export function renderTranslationTag(kind: TagKind): void {
+  const tag = $("translate-tag");
+  tag.textContent = "";
+  if (kind === "ok") tag.append("中文翻译 · 按 ", kbdT(), " 看原文");
+  else if (kind === "original") tag.append("原文 · 按 ", kbdT(), " 看中文");
+  else if (kind === "loading") tag.append("正在翻译…");
+  else tag.append("翻译失败，显示原文 · 按 ", kbdT(), " 重试");
 }

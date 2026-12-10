@@ -1,5 +1,12 @@
 // 画面 S-01 の状態と操作（03 の状態表・操作表）
-import { getReadme, getTrending, refreshTrending, type Repo } from "./api.ts";
+import {
+  getReadme,
+  getTranslation,
+  getTrending,
+  refreshTrending,
+  type Repo,
+  type Translation,
+} from "./api.ts";
 import {
   $,
   bump,
@@ -7,6 +14,8 @@ import {
   listFailureReason,
   renderCard,
   renderReadme,
+  renderTranslationTag,
+  setDescription,
   toast,
   updateWallpaper,
   type ReadmeView,
@@ -47,13 +56,53 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     if (screen === "error") $("error-reason").textContent = errorReason;
     if (ok) {
       renderCard(repos, index, direction);
-      renderReadme(readmes.get(keyOf(repos[index])) ?? { state: "loading" });
+      renderTexts();
     }
+  }
+
+  /** E-09・E-12・E-20 を、表示中の件の README・訳・原文表示から描く（03 E-20 の状態表） */
+  function renderTexts(): void {
+    const r = repos[index];
+    const tv = translations.get(keyOf(r));
+    const rv = readmes.get(keyOf(r)) ?? { state: "loading" };
+    const useZh = !showOriginal && tv?.state === "ok";
+    renderTranslationTag(showOriginal ? "original" : (tv?.state ?? "loading"));
+    setDescription(useZh ? tv.data.description : r.description);
+    renderReadme(
+      useZh &&
+        rv.state === "ok" &&
+        tv.data.paragraphs.length === rv.paragraphs.length
+        ? { state: "ok", paragraphs: tv.data.paragraphs }
+        : rv,
+    );
   }
 
   // 画面の README の使い回し（05 §6）。ページを開いている間だけ持つ
   const readmes = new Map<string, ReadmeView>();
   const keyOf = (r: Repo) => `${r.owner}/${r.name}`;
+  const isShown = (key: string) =>
+    screen === "ok" && keyOf(repos[index]) === key;
+
+  // 画面の訳の使い回し（05 §6）と、原文表示（ページ全体で 1 つ。R-07-3）
+  type TranslationView =
+    | { state: "loading" }
+    | { state: "ok"; data: Translation }
+    | { state: "failed" };
+  const translations = new Map<string, TranslationView>();
+  let showOriginal = false;
+
+  async function loadTranslation(r: Repo): Promise<void> {
+    const key = keyOf(r);
+    translations.set(key, { state: "loading" });
+    if (isShown(key)) renderTexts();
+    const result = await getTranslation(r.owner, r.name);
+    if (translations.get(key)?.state !== "loading") return;
+    translations.set(
+      key,
+      result.ok ? { state: "ok", data: result.data } : { state: "failed" },
+    );
+    if (isShown(key)) renderTexts();
+  }
 
   async function loadReadme(r: Repo): Promise<void> {
     const key = keyOf(r);
@@ -72,24 +121,41 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
     // 更新で一覧が替わった後の古い応答は捨てる
     if (readmes.get(key)?.state !== "loading") return;
     readmes.set(key, view);
-    if (screen === "ok" && keyOf(repos[index]) === key) renderReadme(view);
+    if (isShown(key)) renderTexts();
+    // README の取得が終わったら（成功・無し・失敗のどれでも）訳を要求する（R-07-1 の 1）
+    if (translations.get(key)?.state !== "loading") void loadTranslation(r);
   }
 
-  /** カードを出したとき: 表示中と次の 1 件の README（R-05-7、03 操作表「カードを出す」） */
+  /**
+   * カードを出したとき: 表示中と次の 1 件の README と、README が済んだ件の訳
+   * （R-05-7、R-07-6、03 操作表「カードを出す」）。失敗・上限は表示した件だけ取り直す
+   */
   function prefetch(): void {
     const shown = repos[index];
     const known = readmes.get(keyOf(shown))?.state;
-    // 失敗・上限は、その件を表示したときに取り直す
     if (known === undefined || known === "failed" || known === "limit")
       void loadReadme(shown);
+    else if (translations.get(keyOf(shown))?.state === "failed")
+      void loadTranslation(shown);
     const next = repos[index + 1];
     if (next && !readmes.has(keyOf(next))) void loadReadme(next);
-    if (screen === "ok")
-      renderReadme(readmes.get(keyOf(shown)) ?? { state: "loading" });
+    if (screen === "ok") renderTexts();
+  }
+
+  /** T: 原文 ⇔ 訳文。失敗の札のときは訳し直す（R-07-3, R-07-5） */
+  function toggleTranslation(): void {
+    const r = repos[index];
+    if (!showOriginal && translations.get(keyOf(r))?.state === "failed") {
+      void loadTranslation(r);
+      return;
+    }
+    showOriginal = !showOriginal;
+    renderTexts();
   }
 
   function show(list: { fetchedAt: string; repos: Repo[] }): void {
     readmes.clear();
+    translations.clear();
     repos = list.repos;
     fetchedAt = new Date(list.fetchedAt);
     index = 0;
@@ -189,6 +255,10 @@ export function startViewer(options: { now?: () => Date } = {}): Viewer {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (e.key === "r" || e.key === "R") {
         void refresh();
+      } else if (e.key === "t" || e.key === "T") {
+        if (screen !== "ok") return;
+        e.preventDefault();
+        toggleTranslation();
       } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         if (screen !== "ok") return;
         e.preventDefault();
