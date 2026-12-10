@@ -1,12 +1,27 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startViewer, type Viewer } from "../../src/client/viewer.ts";
-import { $, apiError, deferred, json, mountPage, press, repos, settle, stubFetch, visible } from "./helpers.ts";
+import {
+  $,
+  apiError,
+  deferred,
+  json,
+  mountPage,
+  press,
+  repos,
+  settle,
+  stubFetch,
+  visible,
+} from "./helpers.ts";
 
 const NOW = new Date(2026, 11, 10, 12, 0, 0);
-const at = (day: number, h: number, m: number) => new Date(2026, 11, day, h, m).toISOString();
+const at = (day: number, h: number, m: number) =>
+  new Date(2026, 11, day, h, m).toISOString();
 const SAVED = { fetchedAt: at(8, 9, 41), repos: repos(12) };
-const FRESH = { fetchedAt: at(10, 11, 58), repos: repos(5).map((r) => ({ ...r, owner: `new-${r.owner}` })) };
+const FRESH = {
+  fetchedAt: at(10, 11, 58),
+  repos: repos(5).map((r) => ({ ...r, owner: `new-${r.owner}` })),
+};
 
 let viewer: Viewer | undefined;
 beforeEach(() => mountPage());
@@ -23,7 +38,8 @@ async function openAtFifth() {
   await settle();
 }
 
-const postCount = (calls: string[]) => calls.filter((c) => c === "POST /api/trending/refresh").length;
+const postCount = (calls: string[]) =>
+  calls.filter((c) => c === "POST /api/trending/refresh").length;
 
 describe("更新ボタンと R（TC-47）", () => {
   it("クリックで「正在更新…」になり、更新中の R・クリックは要求を増やさず、成功で新しい一覧の 1 件目へ", async () => {
@@ -86,7 +102,8 @@ describe("更新ボタンと R（TC-47）", () => {
     let fail = true;
     const api = stubFetch({
       "GET /api/trending": () => apiError(404, "E-NO-DATA"),
-      "POST /api/trending/refresh": () => (fail ? apiError(502, "E-UPSTREAM-UNREACHABLE") : json(200, FRESH)),
+      "POST /api/trending/refresh": () =>
+        fail ? apiError(502, "E-UPSTREAM-UNREACHABLE") : json(200, FRESH),
     });
     viewer = startViewer({ now: () => NOW });
     await settle();
@@ -103,24 +120,36 @@ describe("更新ボタンと R（TC-47）", () => {
 
 describe("保存した一覧がある状態での更新の失敗（TC-48）", () => {
   it.each([
-    [() => apiError(502, "E-UPSTREAM-UNREACHABLE"), "更新失败：连不上 GitHub（网络不通或超时）"],
-    [() => Promise.reject(new TypeError("Failed to fetch")), "更新失败：连不上本地服务（请确认 npm start 还在运行）"],
-  ] as const)("表示はそのままで、E-18 に知らせを 4 秒出す（%#）", async (response, message) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    stubFetch({ "GET /api/trending": () => json(200, SAVED), "POST /api/trending/refresh": response });
-    await openAtFifth();
+    [
+      () => apiError(502, "E-UPSTREAM-UNREACHABLE"),
+      "更新失败：连不上 GitHub（网络不通或超时）",
+    ],
+    [
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      "更新失败：连不上本地服务（请确认 npm start 还在运行）",
+    ],
+  ] as const)(
+    "表示はそのままで、E-18 に知らせを 4 秒出す（%#）",
+    async (response, message) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      stubFetch({
+        "GET /api/trending": () => json(200, SAVED),
+        "POST /api/trending/refresh": response,
+      });
+      await openAtFifth();
 
-    $("refresh").click();
-    await settle();
+      $("refresh").click();
+      await settle();
 
-    expect($("position").textContent).toBe("第 5 / 12 个");
-    expect($("fetched-at").textContent).toBe("12月8日 09:41");
-    expect($("refresh-label").textContent).toBe("更新");
-    expect($("toast").textContent).toBe(message);
-    expect($("toast").classList.contains("is-visible")).toBe(true);
-    await vi.advanceTimersByTimeAsync(3_999);
-    expect($("toast").classList.contains("is-visible")).toBe(true);
-    await vi.advanceTimersByTimeAsync(1);
-    expect($("toast").classList.contains("is-visible")).toBe(false);
-  });
+      expect($("position").textContent).toBe("第 5 / 12 个");
+      expect($("fetched-at").textContent).toBe("12月8日 09:41");
+      expect($("refresh-label").textContent).toBe("更新");
+      expect($("toast").textContent).toBe(message);
+      expect($("toast").classList.contains("is-visible")).toBe(true);
+      await vi.advanceTimersByTimeAsync(3_999);
+      expect($("toast").classList.contains("is-visible")).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+      expect($("toast").classList.contains("is-visible")).toBe(false);
+    },
+  );
 });
