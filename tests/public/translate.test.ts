@@ -67,6 +67,24 @@ describe("JOB-02 structured multilingual translation", () => {
     );
   });
 
+  it("requires every requested locale so source-language text is copied instead of dropped", async () => {
+    const { client, create } = fakeClient();
+    create.mockResolvedValue(
+      reply({ en: english, ja: japanese, "zh-CN": chinese }),
+    );
+    await translateForLocales(client, english, ["zh-CN", "ja", "en"]);
+    const request = create.mock.calls[0][0];
+    const { $defs, properties, required } = request.output_config.format.schema;
+    expect(required).toEqual(["zh-CN", "ja", "en"]);
+    for (const locale of ["zh-CN", "ja", "en"]) {
+      const entry = properties[locale];
+      const texts = entry.$ref ? $defs[entry.$ref.split("/").at(-1)] : entry;
+      expect(texts.type).toBe("object");
+    }
+    expect(request.system).toContain("never null");
+    expect(request.system).not.toContain("return null for that language");
+  });
+
   it("validates nulls, paragraph counts and lengths per locale without retrying an invalid reply", async () => {
     const { client, create } = fakeClient();
     create.mockResolvedValue(
