@@ -1,0 +1,63 @@
+# GitHub トレンド・スワイプビューア
+
+GitHub のトレンドを 1 件ずつカードで読むビューア。説明と README の冒頭を中国語（簡体字）・日本語・英語で表示する。
+
+- **公開版** — 毎日 1 回、トレンドの先頭 30 件を取得して訳し、静的サイトとして配信する。閲覧にログインと API キーは要らない。
+- **自用版** — 手元で起動するビューア。開いたカードをその場で中国語に訳す。
+
+## 必要なもの
+
+- Node.js 22.18 以上
+- 翻訳には Claude API のキー（環境変数 `ANTHROPIC_API_KEY`）
+
+## 公開版をローカルで見る
+
+固定のカタログからサイトを組み立てて開く。外部への通信と API キーは要らない。
+
+```sh
+npm ci
+npm run build:site -- --catalog tests/fixtures/public-catalog.json
+npm run preview:site
+```
+
+`http://127.0.0.1:8788/` で開く。
+
+## 公開版を配信する
+
+`.github/workflows/publish-site.yml` が毎日 08:17（日本時間）と手動起動で動き、Cloudflare Workers Static Assets に配信する。GitHub の環境（`preview`・`production`）に次を設定する。
+
+| 種類         | 名前                     | 用途                                                |
+| ------------ | ------------------------ | --------------------------------------------------- |
+| 変数         | `PUBLIC_SITE_URL`        | 配信先の URL。前回のカタログの取得と配信後の確認    |
+| 変数         | `CLOUDFLARE_WORKER_NAME` | 配信先の Worker 名                                  |
+| 変数         | `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare のアカウント                             |
+| シークレット | `CLOUDFLARE_API_TOKEN`   | Wrangler の配信                                     |
+| シークレット | `ANTHROPIC_API_KEY`      | 翻訳                                                |
+| シークレット | `TRENDING_READ_TOKEN`    | 任意。README を読むときの GitHub の読み取りトークン |
+| 変数         | `WEB_ANALYTICS_TOKEN`    | 任意。`production` の Cloudflare Web Analytics      |
+
+最初の配信は、手動起動で `initial` を有効にする。手順と復旧は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) を参照。
+
+## 自用版を起動する
+
+```sh
+npm ci
+ANTHROPIC_API_KEY=... npm start
+```
+
+`http://localhost:8787` で開く。ポートは環境変数 `PORT` で変えられる。
+
+## 開発
+
+| 用途               | コマンド            |
+| ------------------ | ------------------- |
+| コミット前の検査   | `npm run check`     |
+| 自動テスト         | `npm test`          |
+| 型検査             | `npm run typecheck` |
+| 書式検査           | `npm run format:check` |
+
+仕様は [SPEC.md](SPEC.md)、設計は [docs/design/](docs/design/README.md) にある。
+
+## ライセンス
+
+[MIT](LICENSE)。配信物に含むフォント「霞鹜文楷 Screen」は SIL Open Font License 1.1。
