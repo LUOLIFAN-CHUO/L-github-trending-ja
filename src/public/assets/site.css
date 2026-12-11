@@ -298,6 +298,22 @@ body {
     transform: translateX(48%) scale(0.94);
   }
 }
+/* 指で送る間の隣のカードと、送り終えて出ていくカード */
+.repo-card.peek,
+.repo-card.swipe-out {
+  pointer-events: none;
+}
+/* 送る間はカードをヘッダーと下部の操作に重ねない。切れた影が線に見えない
+   よう、外側の影はその間だけ消す。 */
+.repo-card {
+  transition: box-shadow 180ms ease;
+}
+.stage.swiping {
+  overflow: clip;
+}
+.stage.swiping .repo-card {
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
 .repo-card.bump-end {
   animation: bump-end 260ms var(--motion-ease);
 }
@@ -766,19 +782,9 @@ a.keyhint {
   }
 }
 @media (max-width: 560px) {
-  html,
+  /* 1 画面に 1 件。ページは動かさず、収まらない README は下端で隠す。 */
   body {
-    height: auto;
-  }
-  body {
-    min-height: 100dvh;
-    overflow: auto;
-    overflow-x: hidden;
-  }
-  .app {
-    min-height: 100dvh;
-    height: auto;
-    grid-template-rows: auto 1fr auto;
+    overscroll-behavior: none;
   }
   .topbar {
     flex-wrap: wrap;
@@ -799,8 +805,6 @@ a.keyhint {
   }
   .repo-card {
     padding: var(--space-5) var(--space-4);
-    height: auto;
-    min-height: 370px;
     max-height: none;
     column-gap: var(--space-2);
   }
@@ -813,11 +817,6 @@ a.keyhint {
   }
   .repo-desc {
     font-size: var(--text-md);
-  }
-  .readme-body {
-    overflow: visible;
-    mask-image: none;
-    -webkit-mask-image: none;
   }
   .keyhints-wrap {
     padding: var(--space-2) var(--space-3) var(--space-3);

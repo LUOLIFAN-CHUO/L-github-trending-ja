@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountViewer } from "../../src/public/viewer.ts";
 
 const markup = readFileSync("src/public/index.html", "utf8");
@@ -160,5 +160,143 @@ describe("S-02 delayed edition notice", () => {
     );
     expect(element("notice").hidden).toBe(hidden);
     expect(element("repo-name").textContent).toBe("localsend");
+  });
+});
+
+function touch(type: string, y: number, time: number, x = 180) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  const point = { identifier: 1, clientX: x, clientY: y };
+  Object.defineProperty(event, "touches", {
+    value: type === "touchmove" || type === "touchstart" ? [point] : [],
+  });
+  Object.defineProperty(event, "changedTouches", { value: [point] });
+  Object.defineProperty(event, "timeStamp", { value: time });
+  element("card").dispatchEvent(event);
+  return event;
+}
+
+function swipe(
+  from: number,
+  to: number,
+  options: { duration?: number; sideways?: number } = {},
+) {
+  const duration = options.duration ?? 400;
+  const steps = 8;
+  const moves: Event[] = [];
+  touch("touchstart", from, 0);
+  for (let step = 1; step <= steps; step++) {
+    const ratio = step / steps;
+    moves.push(
+      touch(
+        "touchmove",
+        from + (to - from) * ratio,
+        duration * ratio,
+        180 + (options.sideways ?? 0) * ratio,
+      ),
+    );
+  }
+  touch("touchend", to, duration);
+  return moves;
+}
+
+function scrollBox(top: number, height: number, content: number) {
+  const card = element("card");
+  Object.defineProperty(card, "scrollTop", { value: top, writable: true });
+  Object.defineProperty(card, "clientHeight", { value: height });
+  Object.defineProperty(card, "scrollHeight", { value: content });
+}
+
+describe("S-02 touch paging", () => {
+  beforeEach(() => {
+    // happy-dom never finishes animations; settle synchronously instead.
+    vi.spyOn(HTMLElement.prototype, "animate").mockImplementation(
+      () => undefined as unknown as Animation,
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("moves to the next card on an upward swipe and back on a downward one", async () => {
+    await mountViewer(async () => new Response(data));
+    const moves = swipe(600, 300);
+    expect(element("repo-name").textContent).toBe("drawio");
+    expect(element("count").textContent).toBe("2 / 2");
+    expect(moves.at(-1)?.defaultPrevented).toBe(true);
+    swipe(300, 600);
+    expect(element("repo-name").textContent).toBe("localsend");
+    expect(element("count").textContent).toBe("1 / 2");
+    expect(element("card").style.transform).toBe("");
+    expect(document.querySelectorAll(".peek, .swipe-out")).toHaveLength(0);
+  });
+
+  it("shows the neighbouring card under the finger while dragging", async () => {
+    await mountViewer(async () => new Response(data));
+    touch("touchstart", 600, 0);
+    touch("touchmove", 590, 20);
+    touch("touchmove", 540, 60);
+    const peek = document.querySelector<HTMLElement>(".peek");
+    expect(peek?.querySelector(".repo-name")?.textContent).toBe("drawio");
+    expect(peek?.querySelector("[id]")).toBeNull();
+    expect(peek?.inert).toBe(true);
+    expect(peek?.getAttribute("aria-hidden")).toBe("true");
+    expect(element("card").style.transform).toMatch(/^translateY\(-\d/);
+    expect(element("repo-name").textContent).toBe("localsend");
+    expect(element("count").textContent).toBe("1 / 2");
+    touch("touchend", 540, 700);
+    expect(element("repo-name").textContent).toBe("localsend");
+    expect(document.querySelector(".peek")).toBeNull();
+    expect(element("card").style.transform).toBe("");
+  });
+
+  it("follows a quick flick but ignores a short slow drag", async () => {
+    await mountViewer(async () => new Response(data));
+    swipe(600, 560, { duration: 600 });
+    expect(element("count").textContent).toBe("1 / 2");
+    swipe(600, 540, { duration: 80 });
+    expect(element("count").textContent).toBe("2 / 2");
+  });
+
+  it("stays on the first and last cards", async () => {
+    await mountViewer(async () => new Response(data));
+    swipe(300, 600);
+    expect(element("count").textContent).toBe("1 / 2");
+    swipe(600, 300);
+    swipe(600, 300);
+    expect(element("count").textContent).toBe("2 / 2");
+    expect(document.querySelector(".peek")).toBeNull();
+  });
+
+  it("leaves a sideways swipe and a pinch alone", async () => {
+    await mountViewer(async () => new Response(data));
+    const moves = swipe(600, 580, { sideways: 240 });
+    expect(element("count").textContent).toBe("1 / 2");
+    expect(moves.some((move) => move.defaultPrevented)).toBe(false);
+  });
+
+  it("scrolls a long card first and pages only from its edge", async () => {
+    await mountViewer(async () => new Response(data));
+    scrollBox(100, 500, 900);
+    const moves = swipe(600, 300);
+    expect(element("count").textContent).toBe("1 / 2");
+    expect(moves.some((move) => move.defaultPrevented)).toBe(false);
+    element("card").scrollTop = 400;
+    swipe(600, 300);
+    expect(element("count").textContent).toBe("2 / 2");
+    expect(element("card").scrollTop).toBe(0);
+  });
+
+  it("pages without following the finger when motion is reduced", async () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+    } as MediaQueryList);
+    await mountViewer(async () => new Response(data));
+    touch("touchstart", 600, 0);
+    touch("touchmove", 500, 100);
+    expect(document.querySelector(".peek")).toBeNull();
+    expect(element("card").style.transform).toBe("");
+    touch("touchmove", 300, 300);
+    touch("touchend", 300, 300);
+    expect(element("count").textContent).toBe("2 / 2");
   });
 });

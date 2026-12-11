@@ -172,9 +172,10 @@ export async function mountViewer(
     );
   }
 
-  function renderCard() {
-    const edition = editions[editionIndex];
-    const repo = edition.repos[repoIndex];
+  // Fills only what is inside the card, so a neighbouring card can be drawn
+  // for a swipe without touching the position, wallpaper or announcement.
+  function fillCard(index: number, original: boolean) {
+    const repo = editions[editionIndex].repos[index];
     const formatter = new Intl.NumberFormat(locale);
     const copy = messages[locale];
     const translation = repo.translations[locale];
@@ -184,10 +185,7 @@ export async function mountViewer(
         translation.paragraphs.some(
           (paragraph, index) => paragraph !== repo.original.paragraphs[index],
         ));
-    const texts = !showOriginal && translation ? translation : repo.original;
-    for (const [index, date] of Array.from(dates.children).entries()) {
-      date.setAttribute("aria-pressed", String(index === editionIndex));
-    }
+    const texts = !original && translation ? translation : repo.original;
     setText("owner", repo.owner + " /");
     setText("repo-name", repo.name);
     setText("added", "+" + formatter.format(repo.starsToday));
@@ -207,17 +205,23 @@ export async function mountViewer(
     element("readme-body").lang =
       repo.readmeStatus !== "available" || texts === translation ? locale : "";
     originalButton.hidden = !canToggle;
-    originalButton.setAttribute(
-      "aria-pressed",
-      String(showOriginal && canToggle),
-    );
-    element("translation-hint").hidden = !canToggle;
-    setText("original-label", showOriginal ? copy.translated : copy.original);
+    originalButton.setAttribute("aria-pressed", String(original && canToggle));
+    setText("original-label", original ? copy.translated : copy.original);
     const sourceStatus = element("source-status");
     sourceStatus.hidden =
       translation !== null ||
       (texts.description === null && texts.paragraphs.length === 0);
     sourceStatus.textContent = copy.missingTranslation;
+    return canToggle;
+  }
+
+  function renderCard() {
+    const edition = editions[editionIndex];
+    const repo = edition.repos[repoIndex];
+    for (const [index, date] of Array.from(dates.children).entries()) {
+      date.setAttribute("aria-pressed", String(index === editionIndex));
+    }
+    element("translation-hint").hidden = !fillCard(repoIndex, showOriginal);
     github.href = "https://github.com/" + repo.owner + "/" + repo.name;
     const count = repoIndex + 1 + " / " + edition.repos.length;
     setText("count", locale === "zh-CN" ? `第 ${count} 个` : count);
@@ -229,25 +233,35 @@ export async function mountViewer(
     announcements.textContent = repo.name + ", " + count;
   }
 
+  // A lifeless copy of the card as it looks now, for the card that leaves or
+  // the one that follows the finger.
+  function copyCard(className: string) {
+    const copy = card.cloneNode(true) as HTMLElement;
+    for (const item of [
+      copy,
+      ...copy.querySelectorAll("[id], [data-id], [data-f]"),
+    ]) {
+      item.removeAttribute("id");
+      item.removeAttribute("data-id");
+      item.removeAttribute("data-f");
+    }
+    copy.setAttribute("aria-hidden", "true");
+    copy.inert = true;
+    copy.classList.remove("slide-next", "slide-prev");
+    copy.classList.add(className);
+    copy.style.transform = "";
+    return copy;
+  }
+
   function move(delta: number) {
     const target = repoIndex + delta;
     if (target < 0 || target >= editions[editionIndex].repos.length) return;
     const focused = document.activeElement;
+    clearSwipe();
     card.parentElement?.querySelector(".ghost")?.remove();
     card.classList.remove("slide-next", "slide-prev");
     if (!reducedMotion.matches) {
-      const ghost = card.cloneNode(true) as HTMLElement;
-      for (const item of [
-        ghost,
-        ...ghost.querySelectorAll("[id], [data-id], [data-f]"),
-      ]) {
-        item.removeAttribute("id");
-        item.removeAttribute("data-id");
-        item.removeAttribute("data-f");
-      }
-      ghost.setAttribute("aria-hidden", "true");
-      ghost.inert = true;
-      ghost.classList.add("ghost");
+      const ghost = copyCard("ghost");
       if (delta < 0) ghost.classList.add("out-right");
       ghost.addEventListener("animationend", () => ghost.remove(), {
         once: true,
@@ -262,6 +276,209 @@ export async function mountViewer(
     if (focused === previous && previous.disabled) next.focus();
     if (focused === next && next.disabled) previous.focus();
   }
+
+  // Touch paging: the card follows the finger, the neighbouring card comes
+  // along behind it, and letting go either completes the move or snaps back.
+  const stage = card.parentElement as HTMLElement;
+  const SWIPE_SLOP = 6;
+  const SWIPE_GAP = 16;
+  type Swipe = {
+    x: number;
+    y: number;
+    mode: "pending" | "drag" | "native";
+    offset: number;
+    delta: number;
+    peek: HTMLElement | null;
+    samples: { y: number; time: number }[];
+  };
+  let swipe: Swipe | null = null;
+  let settling: Animation[] = [];
+
+  function clearSwipe() {
+    swipe = null;
+    for (const animation of settling) animation.cancel();
+    settling = [];
+    for (const node of stage.querySelectorAll(".peek, .swipe-out"))
+      node.remove();
+    card.style.transform = "";
+    stage.classList.remove("swiping");
+  }
+
+  function settle(
+    node: HTMLElement,
+    from: number,
+    to: number,
+    done?: () => void,
+  ) {
+    const animation =
+      typeof node.animate === "function"
+        ? node.animate(
+            [
+              { transform: `translateY(${from}px)` },
+              { transform: `translateY(${to}px)` },
+            ],
+            { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          )
+        : undefined;
+    if (!animation) {
+      done?.();
+      return;
+    }
+    settling.push(animation);
+    animation.onfinish = () => {
+      settling = settling.filter((item) => item !== animation);
+      done?.();
+      if (settling.length === 0) stage.classList.remove("swiping");
+    };
+  }
+
+  function hasCard(index: number) {
+    return index >= 0 && index < editions[editionIndex].repos.length;
+  }
+
+  // A long card scrolls inside itself; paging starts only from its edge.
+  function atEdge(delta: number) {
+    return delta > 0
+      ? card.scrollTop + card.clientHeight >= card.scrollHeight - 1
+      : card.scrollTop <= 0;
+  }
+
+  function showPeek(current: Swipe, delta: number) {
+    current.peek?.remove();
+    current.peek = null;
+    current.delta = delta;
+    if (delta === 0 || !hasCard(repoIndex + delta)) return;
+    const scrolled = card.scrollTop;
+    fillCard(repoIndex + delta, false);
+    current.peek = copyCard("peek");
+    fillCard(repoIndex, showOriginal);
+    card.scrollTop = scrolled;
+    card.after(current.peek);
+  }
+
+  function endSwipe(cancelled: boolean, time: number) {
+    const current = swipe;
+    swipe = null;
+    if (current?.mode !== "drag") return;
+    const delta = current.offset < 0 ? 1 : -1;
+    const distance = Math.abs(current.offset);
+    const height = card.offsetHeight || window.innerHeight;
+    const last = current.samples[current.samples.length - 1];
+    const first =
+      current.samples.find((sample) => last.time - sample.time <= 120) ?? last;
+    // A finger that rested before lifting is not a flick.
+    const speed =
+      time - last.time <= 80 && last.time > first.time
+        ? (last.y - first.y) / (last.time - first.time)
+        : 0;
+    const far = distance >= Math.max(48, Math.min(120, height * 0.22));
+    const flick =
+      distance >= 24 &&
+      Math.abs(speed) >= 0.5 &&
+      Math.sign(speed) === Math.sign(current.offset);
+    const commit = !cancelled && hasCard(repoIndex + delta) && (far || flick);
+    if (reducedMotion.matches) {
+      stage.classList.remove("swiping");
+      if (commit) move(delta);
+      return;
+    }
+    const peek = current.peek;
+    const shown = peek ? current.offset : current.offset * 0.3;
+    const away = delta * (height + SWIPE_GAP);
+    card.style.transform = "";
+    if (!commit) {
+      settle(card, shown, 0);
+      if (peek) {
+        peek.style.transform = `translateY(${away}px)`;
+        settle(peek, shown + away, away, () => peek.remove());
+      }
+      if (settling.length === 0) stage.classList.remove("swiping");
+      return;
+    }
+    const leaving = copyCard("swipe-out");
+    const scrolled = card.scrollTop;
+    peek?.remove();
+    card.after(leaving);
+    leaving.scrollTop = scrolled;
+    leaving.style.transform = `translateY(${-away}px)`;
+    repoIndex += delta;
+    showOriginal = false;
+    renderCard();
+    card.scrollTop = 0;
+    settle(leaving, shown, -away, () => leaving.remove());
+    settle(card, shown + away, 0);
+    if (settling.length === 0) stage.classList.remove("swiping");
+  }
+
+  stage.addEventListener(
+    "touchstart",
+    (event) => {
+      clearSwipe();
+      if (card.hidden || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      swipe = {
+        x: touch.clientX,
+        y: touch.clientY,
+        mode: "pending",
+        offset: 0,
+        delta: 0,
+        peek: null,
+        samples: [{ y: touch.clientY, time: event.timeStamp }],
+      };
+    },
+    { passive: true },
+  );
+  stage.addEventListener(
+    "touchmove",
+    (event) => {
+      const current = swipe;
+      if (!current || current.mode === "native") return;
+      if (event.touches.length !== 1) {
+        endSwipe(true, event.timeStamp);
+        return;
+      }
+      const touch = event.touches[0];
+      if (current.mode === "pending") {
+        const dx = touch.clientX - current.x;
+        const dy = touch.clientY - current.y;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          if (Math.abs(dx) > SWIPE_SLOP) current.mode = "native";
+          return;
+        }
+        if (dy === 0) return;
+        if (!atEdge(dy < 0 ? 1 : -1)) {
+          current.mode = "native";
+          return;
+        }
+        // Claim the gesture before the browser turns it into a scroll.
+        if (event.cancelable) event.preventDefault();
+        if (Math.abs(dy) < SWIPE_SLOP) return;
+        current.mode = "drag";
+        if (!reducedMotion.matches) stage.classList.add("swiping");
+        current.y = touch.clientY - Math.sign(dy);
+      }
+      if (event.cancelable) event.preventDefault();
+      current.offset = touch.clientY - current.y;
+      current.samples.push({ y: touch.clientY, time: event.timeStamp });
+      if (current.samples.length > 8) current.samples.shift();
+      if (reducedMotion.matches) return;
+      const delta = current.offset < 0 ? 1 : current.offset > 0 ? -1 : 0;
+      if (delta !== current.delta) showPeek(current, delta);
+      const shown = current.peek ? current.offset : current.offset * 0.3;
+      card.style.transform = `translateY(${shown}px)`;
+      if (current.peek) {
+        const away = delta * (card.offsetHeight + SWIPE_GAP);
+        current.peek.style.transform = `translateY(${shown + away}px)`;
+      }
+    },
+    { passive: false },
+  );
+  stage.addEventListener("touchend", (event) =>
+    endSwipe(false, event.timeStamp),
+  );
+  stage.addEventListener("touchcancel", (event) =>
+    endSwipe(true, event.timeStamp),
+  );
 
   async function loadCatalog() {
     renderStatus("loading");
