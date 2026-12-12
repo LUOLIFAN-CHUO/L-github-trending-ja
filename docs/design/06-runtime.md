@@ -146,7 +146,7 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 | 名前 | 種別 | 必須の範囲と目的 |
 |------|------|--------------------|
 | PUBLIC_SITE_URL | 環境変数 | GitHub の環境ごとの配信元。API-05 を GET する HTTPS の origin。ローカル・自動テストでは用意したデータを使う。 |
-| CLOUDFLARE_WORKER_NAME | 環境変数 | プレビューと本番の配信先を分ける。Workers の名前は環境ごとに固定する。 |
+| CLOUDFLARE_WORKER_NAME | 環境変数 | 配信先の Worker 名。Workers の名前は環境ごとに固定する。 |
 | CLOUDFLARE_ACCOUNT_ID | 環境変数 | Wrangler が接続する対象のアカウント。 |
 | CLOUDFLARE_API_TOKEN | GitHub の環境シークレット | 配信ステップだけに渡す。対象アカウントの Workers Scripts を編集できるトークン。 |
 | ANTHROPIC_API_KEY | GitHub の環境シークレット | 翻訳ステップだけに渡す。公開初期は自用版と同じ Claude モデルを使う。 |
@@ -154,13 +154,13 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 | TRENDING_READ_TOKEN | 任意の GitHub 環境シークレット | 匿名取得のレート制限に達する場合だけ、公開リポジトリを読み取るための fine-grained token を設定する。GitHub API 宛ての README 取得だけに渡す。 |
 | WEB_ANALYTICS_TOKEN | 環境変数 | 本番の Cloudflare Web Analytics 用サイト識別子。公開タグ用の値で、配信用のシークレットとは別。 |
 
-鍵は設定名だけを管理し、生成する静的ディレクトリ、公開カタログ、ログ、ジョブサマリーへ入れない。プレビューと本番では GitHub の環境を分ける。公開デプロイは所有者が許可した既定ブランチからのみ実行する。
+鍵は設定名だけを管理し、生成する静的ディレクトリ、公開カタログ、ログ、ジョブサマリーへ入れない。公開サイトは既存の `preview` 環境と Worker の URL を使う。公開デプロイは所有者が許可した既定ブランチからのみ実行する。
 
 ### 10.2 更新、配信、復旧
 
-1. GitHub Actions の定時起動は日本時間 08:17（UTC 前日 23:17）、実行全体の上限は 15 分（AI 既定）。手動起動時の対象環境は preview または production、初回フラグは既定で false。定時は production と false を使う。同じ配信先に対して実行中のジョブを重ねず、中断して次を始めない。
+1. GitHub Actions の定時起動は日本時間 08:17（UTC 前日 23:17）、実行全体の上限は 15 分（AI 既定）。定時は `preview` と `initial: false` を使う。手動起動も同じ既定値を使い、配信設定を追加した場合は `production` も選べる。同じ配信先に対して実行中のジョブを重ねず、中断して次を始めない。
 2. ジョブは公開済みの JSON を検証し、JOB-02 の候補を作る。ロックファイルからインストールし、既存バンドル工程を使って公開用の CSS・JS・フォントと JSON を <code>dist/site/</code> に集める。モックの確認用メニューは配信物に含めない。
-3. 初回はプレビューに配信し、実際のランキング 1〜2 日分を確認する。運営者の本番実行で同じ方式を使う。プレビュー・本番とも、その環境で明示した初回フラグが true のときだけ現在のカタログの 404 を許す。既存の正常な版を初回フラグで消さない。
+3. 新しい配信先への初回配信では、実際のランキング 1〜2 日分を確認する。対象の環境で明示した初回フラグが true のときだけ現在のカタログの 404 を許す。既存の正常な版を初回フラグで消さない。
 4. Workers Static Assets のディレクトリとして Wrangler で 1 版に配信する。HTML、JSON、同じ名前で差し替える JS・CSS は <code>Cache-Control: no-cache</code> とし、取得時は再検証させる。配信後、対象環境の URL のカタログと日付が候補と一致することを最大 60 秒確認する。公開版を確認できない場合、配信版 ID を残して失敗として報告する。
 5. 生成中または配信前の失敗では旧版をそのまま配信する。新しい配信版の破損時は、運営者が Cloudflare のデプロイ履歴から直前の正常版へロールバックし、サイトと JSON の日付を確認する。自動更新の障害が継続する場合は運営者が定時タスクを停止できる。
 
@@ -176,7 +176,7 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 
 | 項目 | 確認方法 |
 |------|----------|
-| 閲覧量 | Cloudflare の Web Analytics で本番サイトを選び、対象月の Page views を控える。手動タグ用の公開サイト識別子を GitHub の production 環境変数 `WEB_ANALYTICS_TOKEN` に設定する。 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) |
+| 閲覧量 | Cloudflare の Web Analytics で公開サイトを選び、対象月の Page views を控える。手動タグ用の公開サイト識別子を配信先の GitHub 環境変数 `WEB_ANALYTICS_TOKEN` に設定する。 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/) |
 | 翻訳量・費用 | Actions の各回の翻訳 API 要求数と入出力トークン数を把握する。Claude Console の Usage と Cost で対象のワークスペース・月を選び、実際の使用量と費用を確認する。 [Claude Usage and Cost](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) |
 | 配信・実行費用 | Cloudflare の Billing で対象月の Workers の利用額を確認する。GitHub の Billing & Licensing で Actions の額を確認する。同じ対象月の運用作業時間も控える。 [Cloudflare の従量課金](https://developers.cloudflare.com/billing/understand/usage-based-billing/) · [GitHub の利用額](https://docs.github.com/en/billing/how-tos/products/estimate-spending) |
 

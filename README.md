@@ -24,7 +24,7 @@ npm run preview:site
 
 ## 公開版を配信する
 
-`.github/workflows/publish-site.yml` が毎日 08:17（日本時間）と手動起動で動き、Cloudflare Workers Static Assets に配信する。GitHub の環境（`preview`・`production`）に次を設定する。
+公開版は [GitHub トレンド・スワイプビューア](https://github-trending-preview.a72228937.workers.dev/) で読める。`.github/workflows/publish-site.yml` は毎日 08:17（日本時間）に GitHub の `preview` 環境を使い、同じ URL へ配信する。手動起動も既定は `preview`。配信先の GitHub 環境に次を設定する。
 
 | 種類         | 名前                     | 用途                                                |
 | ------------ | ------------------------ | --------------------------------------------------- |
@@ -34,9 +34,9 @@ npm run preview:site
 | シークレット | `CLOUDFLARE_API_TOKEN`   | Wrangler の配信                                     |
 | シークレット | `ANTHROPIC_API_KEY`      | 翻訳                                                |
 | シークレット | `TRENDING_READ_TOKEN`    | 任意。README を読むときの GitHub の読み取りトークン |
-| 変数         | `WEB_ANALYTICS_TOKEN`    | 任意。`production` の Cloudflare Web Analytics      |
+| 変数         | `WEB_ANALYTICS_TOKEN`    | 任意。配信先の Cloudflare Web Analytics              |
 
-最初の配信は、手動起動で `initial` を有効にする。手順と復旧は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) を参照。
+新しい配信先に初めて配信するときは、手動起動で `initial` を有効にする。手順と復旧は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) を参照。
 
 ## 自用版を起動する
 

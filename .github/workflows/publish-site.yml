@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-trending-publish-${{ inputs.environment || 'production' }}
+  group: github-trending-publish-${{ inputs.environment || 'preview' }}
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: ${{ inputs.environment || 'production' }}
+    environment: ${{ inputs.environment || 'preview' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,7 +44,7 @@ jobs:
           DEPLOY_CONFIGURED: ${{ vars.CLOUDFLARE_WORKER_NAME != '' && vars.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TRENDING_READ_TOKEN: ${{ secrets.TRENDING_READ_TOKEN }}
-          WEB_ANALYTICS_TOKEN: ${{ (inputs.environment || 'production') == 'production' && vars.WEB_ANALYTICS_TOKEN || '' }}
+          WEB_ANALYTICS_TOKEN: ${{ vars.WEB_ANALYTICS_TOKEN }}
         run: npm run publish:site -- prepare
       - name: Deploy candidate
         if: steps.prepare.outputs.publish == 'true'

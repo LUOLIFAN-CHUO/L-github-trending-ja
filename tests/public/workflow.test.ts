@@ -16,7 +16,12 @@ describe("JOB-02 workflow", () => {
     expect(workflow).toMatch(/cron: ["']17 23 \* \* \*["']/);
     expect(workflow).toContain("workflow_dispatch:");
     expect(workflow).toContain("cancel-in-progress: false");
-    expect(workflow).toMatch(/inputs\.environment \|\| ['"]production['"]/);
+    expect(workflow).toContain(
+      "group: github-trending-publish-${{ inputs.environment || 'preview' }}",
+    );
+    expect(workflow).toContain(
+      "environment: ${{ inputs.environment || 'preview' }}",
+    );
     expect(workflow).toContain("timeout-minutes: 15");
     expect(workflow).toContain("steps.prepare.outputs.publish == 'true'");
     expect(workflow).toMatch(/npm run publish:site -- verify/);
