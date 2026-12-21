@@ -150,8 +150,8 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 | CLOUDFLARE_ACCOUNT_ID | 環境変数 | Wrangler が接続する対象のアカウント。 |
 | CLOUDFLARE_API_TOKEN | GitHub の環境シークレット | 配信ステップだけに渡す。対象アカウントの Workers Scripts を編集できるトークン。 |
 | ANTHROPIC_API_KEY | GitHub の環境シークレット | 翻訳ステップだけに渡す。公開初期は自用版と同じ Claude モデルを使う。 |
-| GITHUB_TOKEN | Actions が供給するトークン | 自分のリポジトリのチェックアウト用。<code>contents: read</code>。 |
-| TRENDING_READ_TOKEN | 任意の GitHub 環境シークレット | 匿名取得のレート制限に達する場合だけ、公開リポジトリを読み取るための fine-grained token を設定する。GitHub API 宛ての README 取得だけに渡す。 |
+| GITHUB_TOKEN | Actions が供給するトークン | チェックアウトと公開 README 取得の既定値。<code>contents: read</code>。 |
+| TRENDING_READ_TOKEN | 任意の GitHub 環境シークレット | 設定時は GITHUB_TOKEN より優先する。公開リポジトリの読み取り用に限定する。GitHub API 宛ての README 取得だけに渡す。 |
 | WEB_ANALYTICS_TOKEN | 環境変数 | 本番の Cloudflare Web Analytics 用サイト識別子。公開タグ用の値で、配信用のシークレットとは別。 |
 
 鍵は設定名だけを管理し、生成する静的ディレクトリ、公開カタログ、ログ、ジョブサマリーへ入れない。公開サイトは既存の `preview` 環境と Worker の URL を使う。公開デプロイは所有者が許可した既定ブランチからのみ実行する。
@@ -168,6 +168,7 @@ ENV-02 は Cloudflare Workers Static Assets を配信に、GitHub Actions の No
 
 ### 10.3 運用と検証環境
 
+- GitHub が README の取得を制限したときはサマリーに利用制限を明記する。当日分の取得失敗は同じ環境で手動起動し、`retry_readmes` を有効にして補う。翌日以降は補完できない。
 - 運営者は Actions の実行サマリーから最新の結果、公開日、失敗件数、翻訳要求回数と入出力トークン数を確認する。定時実行の遅延や欠落があれば手動で再実行する。公開 GitHub リポジトリで無活動により定時が止まった場合は、運営者が再度有効にする。
 - 月次は Cloudflare Web Analytics のページビュー、Claude の使用量・請求、Cloudflare と GitHub の請求、手元で記録した運用時間を確認する（F-16）。Web Analytics の本番タグは提供元の手動タグを使い、利用者別の記録はアプリで保存しない。アクセス増加だけを課金の条件にせず、費用と時間を見て判断する。
 - ローカルと自動テストは GitHub・Claude・配信境界を固定応答に差し替える。実際の外部接続、最初の公開日、定時の次回更新、配信のロールバックは、運営者が公開を承認した環境で確認する。

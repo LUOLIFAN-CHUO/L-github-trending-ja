@@ -49,6 +49,19 @@ describe("F-16 publication summary", () => {
   it("keeps setup failures visible when generation never starts", () => {
     expect(renderPublishSummary()).toContain("失敗した段階 | setup");
   });
+
+  it("reports GitHub throttling separately from unavailable excerpts", () => {
+    const summary = renderPublishSummary({
+      ...base,
+      result: "failed",
+      stage: "readmes",
+      readmeRateLimited: true,
+    });
+    expect(summary).toContain("GitHub README | 利用制限");
+    expect(renderPublishSummary({ ...base, result: "partial" })).not.toContain(
+      "利用制限",
+    );
+  });
 });
 
 it("emits only the optional public analytics identifier in the static site", async () => {

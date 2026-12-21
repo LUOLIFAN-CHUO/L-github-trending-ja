@@ -1,7 +1,7 @@
 import type { Repo } from "../server/store.ts";
 import { sourceHash } from "../server/translate.ts";
 import { japanDate, locales, parseCatalog } from "./catalog.ts";
-import type { Catalog, Locale, PublicRepo, Texts } from "./catalog.ts";
+import type { Catalog, Edition, Locale, PublicRepo, Texts } from "./catalog.ts";
 import type { TranslationResult, TranslationUsage } from "./translate.ts";
 
 const TRANSLATION_REVISION = 1;
@@ -10,12 +10,21 @@ type Readme = { status: PublicRepo["readmeStatus"]; paragraphs: string[] };
 type Runtime = {
   now: () => Date;
   trending: () => Promise<Repo[]>;
-  readmes: (repos: Repo[]) => Promise<Readme[]>;
+  readmes: (repos: Pick<Repo, "owner" | "name">[]) => Promise<Readme[]>;
   translate: (original: Texts, wanted: Locale[]) => Promise<TranslationResult>;
 };
-type Prepared =
+type Stopped =
   | { status: "skipped"; date: string }
-  | { status: "failed"; stage: "date" | "trending" | "catalog" }
+  | { status: "failed"; stage: "date" | "trending" | "catalog" };
+type Prepared =
+  | Stopped
+  | {
+      status: "failed";
+      stage: "readmes";
+      date: string;
+      repoCount: number;
+      readmeFailures: number;
+    }
   | {
       status: "ready";
       date: string;
@@ -54,12 +63,11 @@ function reusableTranslations(previous: Catalog | null) {
   return saved;
 }
 
-export async function prepareCatalog(
-  previous: Catalog | null,
+async function dailyEdition(
+  published: Edition | undefined,
+  today: string,
   runtime: Runtime,
-): Promise<Prepared> {
-  const published = previous?.editions[0];
-  const today = japanDate(runtime.now());
+): Promise<Edition | Stopped> {
   if (published?.date === today) return { status: "skipped", date: today };
   if (published && published.date > today)
     return { status: "failed", stage: "date" };
@@ -77,23 +85,72 @@ export async function prepareCatalog(
   if (published && published.date > date)
     return { status: "failed", stage: "date" };
 
-  const readmes = await runtime.readmes(ranking);
+  return {
+    date,
+    fetchedAt: fetchedAt.toISOString(),
+    repos: ranking.map(({ description, ...repo }) => ({
+      ...repo,
+      original: { description, paragraphs: [] },
+      translations: blankTranslations(),
+      readmeStatus: "unavailable",
+      translationRevision: TRANSLATION_REVISION,
+    })),
+  };
+}
+
+export async function prepareCatalog(
+  previous: Catalog | null,
+  runtime: Runtime,
+  { retryReadmes = false } = {},
+): Promise<Prepared> {
+  const published = previous?.editions[0];
+  const today = japanDate(runtime.now());
+  let edition: Edition;
+  let history: Edition[];
+  if (retryReadmes) {
+    if (!previous || published?.date !== today)
+      return { status: "failed", stage: "date" };
+    edition = structuredClone(published);
+    history = previous.editions.slice(1);
+  } else {
+    const daily = await dailyEdition(published, today, runtime);
+    if ("status" in daily) return daily;
+    edition = daily;
+    history = published ? [published] : [];
+  }
+
+  const { date, repos } = edition;
+  const targets = repos.filter((repo) => repo.readmeStatus === "unavailable");
+  if (!targets.length) return { status: "skipped", date };
+  const readmes = await runtime.readmes(targets);
+  if (retryReadmes && readmes.every((r) => r.status === "unavailable"))
+    return {
+      status: "failed",
+      stage: "readmes",
+      date,
+      repoCount: repos.length,
+      readmeFailures: targets.length,
+    };
   const reusable = reusableTranslations(previous);
-  const repos: PublicRepo[] = [];
   const usage = { requests: 0, inputTokens: 0, outputTokens: 0 };
   let authFailed = false;
   let readmeFailures = 0;
   let translationFailures = 0;
 
-  for (const [index, ranked] of ranking.entries()) {
-    const { description, ...repo } = ranked;
+  for (const [index, repo] of targets.entries()) {
     const { status: readmeStatus, paragraphs } = readmes[index];
-    const original = { description, paragraphs };
+    repo.readmeStatus = readmeStatus;
+    if (readmeStatus === "unavailable") readmeFailures++;
+    if (retryReadmes && readmeStatus !== "available") continue;
+    const original = repo.original;
+    original.paragraphs = paragraphs;
+    repo.translationRevision = TRANSLATION_REVISION;
     const translations = {
       ...(reusable.get(reuseKey(repo, original)) ?? blankTranslations()),
     };
+    repo.translations = translations;
 
-    if (description !== null || paragraphs.length > 0) {
+    if (original.description !== null || paragraphs.length > 0) {
       const missing = locales.filter((locale) => translations[locale] === null);
       if (!authFailed && missing.length > 0) {
         const translated = await runtime.translate(original, missing);
@@ -107,20 +164,11 @@ export async function prepareCatalog(
       if (missing.some((locale) => translations[locale] === null))
         translationFailures++;
     }
-    if (readmeStatus === "unavailable") readmeFailures++;
-    repos.push({
-      ...repo,
-      original,
-      translations,
-      readmeStatus,
-      translationRevision: TRANSLATION_REVISION,
-    });
   }
 
-  const edition = { date, fetchedAt: fetchedAt.toISOString(), repos };
   const candidate = {
     schemaVersion: 1,
-    editions: published ? [edition, published] : [edition],
+    editions: [edition, ...history],
   };
   try {
     const catalog = parseCatalog(

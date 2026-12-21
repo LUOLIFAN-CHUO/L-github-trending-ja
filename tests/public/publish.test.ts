@@ -134,6 +134,77 @@ describe("JOB-02 candidate generation", () => {
     expect(runtime.translate).not.toHaveBeenCalled();
   });
 
+  it("repairs only unavailable READMEs in place without losing the prior day", async () => {
+    const previous = fixture();
+    const [today, yesterday] = previous.editions;
+    today.repos.splice(1, 0, yesterday.repos[0]);
+    const before = digest(previous);
+    const runtime = deps("2026-12-10T08:00:00Z");
+    const result = await prepareCatalog(previous, runtime, {
+      retryReadmes: true,
+    });
+    expect(runtime.trending).not.toHaveBeenCalled();
+    expect(runtime.readmes).toHaveBeenCalledExactlyOnceWith([
+      expect.objectContaining({ owner: "VOICEVOX", name: "voicevox" }),
+    ]);
+    expect(runtime.translate).toHaveBeenCalledExactlyOnceWith(
+      { description: null, paragraphs: readme },
+      ["zh-CN", "ja", "en"],
+    );
+    if (result.status !== "ready") throw new Error("Expected a repair");
+    expect(result.readmeFailures).toBe(0);
+    expect(result.catalog.editions).toEqual([
+      {
+        ...today,
+        repos: [
+          today.repos[0],
+          {
+            ...today.repos[1],
+            readmeStatus: "available",
+            original: { description: null, paragraphs: readme },
+            translations: translations(null, readme).translations,
+          },
+          today.repos[2],
+        ],
+      },
+      yesterday,
+    ]);
+    expect(digest(previous)).toBe(before);
+    expect(
+      await prepareCatalog(result.catalog, runtime, { retryReadmes: true }),
+    ).toEqual({
+      status: "skipped",
+      date: today.date,
+    });
+    expect(runtime.readmes).toHaveBeenCalledOnce();
+    expect(runtime.translate).toHaveBeenCalledOnce();
+  });
+
+  it("does not replace a catalog if retrying still fails or the date changed", async () => {
+    const previous = fixture();
+    previous.editions[0].repos[1].readmeStatus = "unavailable";
+    const runtime = deps("2026-12-10T08:00:00Z");
+    runtime.readmes.mockResolvedValue([
+      { status: "unavailable", paragraphs: [] },
+    ]);
+    expect(
+      await prepareCatalog(previous, runtime, { retryReadmes: true }),
+    ).toMatchObject({
+      status: "failed",
+      stage: "readmes",
+    });
+    expect(runtime.translate).not.toHaveBeenCalled();
+    const tomorrow = deps();
+    expect(
+      await prepareCatalog(previous, tomorrow, { retryReadmes: true }),
+    ).toMatchObject({
+      status: "failed",
+      stage: "date",
+    });
+    expect(tomorrow.trending).not.toHaveBeenCalled();
+    expect(tomorrow.readmes).not.toHaveBeenCalled();
+  });
+
   it("continues with original text and no more Claude calls after an authentication failure", async () => {
     const runtime = deps();
     runtime.trending.mockResolvedValue([

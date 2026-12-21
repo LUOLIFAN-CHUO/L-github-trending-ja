@@ -15,6 +15,16 @@ describe("JOB-02 workflow", () => {
     );
     expect(workflow).toMatch(/cron: ["']17 23 \* \* \*["']/);
     expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("permissions:\n  contents: read");
+    expect(workflow).toContain(
+      "TRENDING_READ_TOKEN: ${{ secrets.TRENDING_READ_TOKEN || github.token }}",
+    );
+    expect(workflow).toMatch(
+      /retry_readmes:\n +description: .*\n +type: boolean\n +default: false/,
+    );
+    expect(workflow).toContain(
+      "RETRY_READMES: ${{ inputs.retry_readmes || false }}",
+    );
     expect(workflow).toContain("cancel-in-progress: false");
     expect(workflow).toContain(
       "group: github-trending-publish-${{ inputs.environment || 'preview' }}",

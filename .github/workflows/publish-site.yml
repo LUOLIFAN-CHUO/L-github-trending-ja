@@ -13,6 +13,10 @@ on:
         description: Allow a missing catalog on the first deployment
         type: boolean
         default: false
+      retry_readmes:
+        description: Retry unavailable READMEs in today's published ranking
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,9 +45,10 @@ jobs:
         env:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL }}
           INITIAL: ${{ inputs.initial || false }}
+          RETRY_READMES: ${{ inputs.retry_readmes || false }}
           DEPLOY_CONFIGURED: ${{ vars.CLOUDFLARE_WORKER_NAME != '' && vars.CLOUDFLARE_ACCOUNT_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          TRENDING_READ_TOKEN: ${{ secrets.TRENDING_READ_TOKEN }}
+          TRENDING_READ_TOKEN: ${{ secrets.TRENDING_READ_TOKEN || github.token }}
           WEB_ANALYTICS_TOKEN: ${{ vars.WEB_ANALYTICS_TOKEN }}
         run: npm run publish:site -- prepare
       - name: Deploy candidate

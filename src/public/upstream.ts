@@ -56,10 +56,12 @@ export async function fetchPublicReadmes(
     fetchFn = fetch,
     now = () => new Date(),
     readToken,
+    onRateLimit,
   }: {
     fetchFn?: typeof fetch;
     now?: () => Date;
     readToken?: string;
+    onRateLimit?: () => void;
   } = {},
 ): Promise<PublicReadme[]> {
   let limited = false;
@@ -87,5 +89,6 @@ export async function fetchPublicReadmes(
   }
 
   await Promise.all(Array.from({ length: Math.min(3, repos.length) }, worker));
+  if (limited) onRateLimit?.();
   return readmes;
 }

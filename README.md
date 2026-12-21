@@ -33,10 +33,12 @@ npm run preview:site
 | 変数         | `CLOUDFLARE_ACCOUNT_ID`  | Cloudflare のアカウント                             |
 | シークレット | `CLOUDFLARE_API_TOKEN`   | Wrangler の配信                                     |
 | シークレット | `ANTHROPIC_API_KEY`      | 翻訳                                                |
-| シークレット | `TRENDING_READ_TOKEN`    | 任意。README を読むときの GitHub の読み取りトークン |
+| シークレット | `TRENDING_READ_TOKEN`    | 任意。README 取得時に Actions の `GITHUB_TOKEN` より優先する読み取り用トークン |
 | 変数         | `WEB_ANALYTICS_TOKEN`    | 任意。配信先の Cloudflare Web Analytics              |
 
 新しい配信先に初めて配信するときは、手動起動で `initial` を有効にする。手順と復旧は [実行環境 §10](docs/design/06-runtime.md#10-公開版の実行環境) を参照。
+
+当日の公開後に README の取得が失敗した場合は、同じ環境で手動起動し、`retry_readmes` を有効にする。失敗した分だけを再取得し、必要な翻訳を生成する。ランキングと前回分は保持する。通常の実行では公開済みの当日分をスキップする。
 
 ## 自用版を起動する
 

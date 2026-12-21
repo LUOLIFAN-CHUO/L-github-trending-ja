@@ -97,6 +97,7 @@ describe("JOB-02 reads GitHub", () => {
   });
 
   it("starts no new README requests after GitHub throttles the job", async () => {
+    const onRateLimit = vi.fn();
     const fetchFn = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -105,7 +106,7 @@ describe("JOB-02 reads GitHub", () => {
       .mockResolvedValueOnce(new Response("Good readme."))
       .mockResolvedValueOnce(new Response(null, { status: 404 }));
     expect(
-      (await fetchPublicReadmes(repos, { fetchFn, now })).map(
+      (await fetchPublicReadmes(repos, { fetchFn, now, onRateLimit })).map(
         ({ status }) => status,
       ),
     ).toEqual([
@@ -116,6 +117,7 @@ describe("JOB-02 reads GitHub", () => {
       "unavailable",
     ]);
     expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(onRateLimit).toHaveBeenCalledExactlyOnceWith();
     expect(
       new Headers(fetchFn.mock.calls[0][1]?.headers).has("Authorization"),
     ).toBe(false);

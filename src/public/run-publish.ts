@@ -23,6 +23,7 @@ type JobState = {
   translationFailures?: number;
   trendingRequests?: number;
   readmeRequests?: number;
+  readmeRateLimited?: boolean;
   usage?: TranslationUsage;
   authFailed?: boolean;
 };
@@ -140,31 +141,39 @@ async function prepare() {
     state.trendingRequests = 0;
     state.readmeRequests = 0;
     state.stage = "generation";
-    const result = await prepareCatalog(previous, {
-      now: () => new Date(),
-      trending: () =>
-        fetchPublicTrending((input, options) => {
-          state.trendingRequests!++;
-          return fetch(input, options);
-        }),
-      readmes: (repos) =>
-        fetchPublicReadmes(repos, {
-          readToken: process.env.TRENDING_READ_TOKEN,
-          fetchFn: (input, options) => {
-            state.readmeRequests!++;
+    const result = await prepareCatalog(
+      previous,
+      {
+        now: () => new Date(),
+        trending: () =>
+          fetchPublicTrending((input, options) => {
+            state.trendingRequests!++;
             return fetch(input, options);
-          },
-        }),
-      translate: (original, wanted) =>
-        translateForLocales(
-          (client ??= createClaudeClient()),
-          original,
-          wanted,
-        ),
-    });
+          }),
+        readmes: (repos) =>
+          fetchPublicReadmes(repos, {
+            readToken: process.env.TRENDING_READ_TOKEN,
+            onRateLimit: () => {
+              state.readmeRateLimited = true;
+            },
+            fetchFn: (input, options) => {
+              state.readmeRequests!++;
+              return fetch(input, options);
+            },
+          }),
+        translate: (original, wanted) =>
+          translateForLocales(
+            (client ??= createClaudeClient()),
+            original,
+            wanted,
+          ),
+      },
+      { retryReadmes: process.env.RETRY_READMES === "true" },
+    );
 
     if (result.status === "failed") {
-      state.stage = result.stage;
+      const { status: _status, ...failure } = result;
+      Object.assign(state, failure);
     } else if (result.status === "skipped") {
       state.result = "skipped";
       state.date = result.date;
@@ -257,6 +266,8 @@ export function renderPublishSummary(state?: JobState): string {
     ["出力トークン", state?.usage?.outputTokens ?? 0],
   ];
   if (stage) rows.push(["失敗した段階", stage]);
+  if (state?.readmeRateLimited)
+    rows.push(["GitHub README", "利用制限のため新規取得を停止"]);
   if (state?.versionId) rows.push(["配信版 ID", state.versionId]);
   if (state?.authFailed)
     rows.push(["翻訳 API 認証", "失敗したため以降の翻訳要求を停止"]);
