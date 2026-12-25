@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="416" viewBox="0 0 1200 416" role="img" aria-labelledby="title desc" lang="ja">
+  <title id="title">L-GitTok — 今日の GitHub Trending を、一枚ずつ読む</title>
+  <desc id="desc">朱色の L- と、日本語・英語・中国語の索引箱から飛び出すカードの挿絵。</desc>
+  <rect width="1200" height="416" fill="#EADFC8"/>
+  <g id="wordmark" fill="#1C1A17" font-family="'Shippori Mincho', 'Noto Serif CJK JP', serif">
+    <text x="60" y="222" font-size="224" font-weight="700" letter-spacing="-9" fill="#AE3419">L-</text>
+    <text x="282" y="192" font-size="96" font-weight="500" letter-spacing="-1">GitTok</text>
+  </g>
+  <g id="tabs" font-family="'Shippori Mincho', 'Noto Serif CJK JP', serif" font-size="23" font-weight="700" text-anchor="middle" fill="#1C1A17">
+    <path d="M286 250V228a8 8 0 0 1 8-8H352a8 8 0 0 1 8 8V250M372 250V228a8 8 0 0 1 8-8H438a8 8 0 0 1 8 8V250M458 250V228a8 8 0 0 1 8-8H524a8 8 0 0 1 8 8V250M286 250H560" fill="none" stroke="#615949" stroke-width="1.5"/>
+    <text x="323" y="243">JA</text><text x="409" y="243">EN</text><text x="495" y="243">中</text>
+  </g>
+  <g id="promise" font-family="'Shippori Mincho', 'Noto Serif CJK JP', serif" fill="#1C1A17">
+    <text x="70" y="318" font-size="37" font-weight="700" letter-spacing="0">今日の GitHub Trending を、</text>
+    <text x="70" y="368" font-size="37" font-weight="700" letter-spacing="0">一枚ずつ読む。</text>
+  </g>
+  <image id="catalogue" x="612" y="16" width="576" height="384" href="catalogue.webp" style="mix-blend-mode:multiply"/>
+</svg>
